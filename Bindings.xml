@@ -1,0 +1,11 @@
+<Bindings>
+	<Binding name="BOLWHISPERS_REPLY" header="BOLWHISPERS" category="ADDONS">
+		BoLWhispers.UI.Reply()
+	</Binding>
+	<Binding name="BOLWHISPERS_TOGGLE" category="ADDONS">
+		BoLWhispers.UI.Toggle()
+	</Binding>
+	<Binding name="BOLWHISPERS_NEXT" category="ADDONS">
+		BoLWhispers.UI.NextUnread()
+	</Binding>
+</Bindings>
