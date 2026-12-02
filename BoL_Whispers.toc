@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: BoL Whispers
+## Notes: Every whisper in one slim window, one conversation per person, with views: All, Guild, Recruiting replies, Friends, Others and Battle.net. World of Warcraft: Forever.
+## Notes-deDE: Jedes Flüstern in einem schlanken Fenster, ein Gespräch pro Person, mit Ansichten: Alle, Gilde, Werbung, Freunde, Andere und Battle.net.
+## Notes-frFR: Tous les chuchotements dans une fenêtre légère, une conversation par personne, avec des vues : Tous, Guilde, Recrutement, Amis, Autres et Battle.net.
+## Notes-esES: Todos los susurros en una ventana ligera, una conversación por persona, con vistas: Todos, Hermandad, Reclutamiento, Amigos, Otros y Battle.net.
+## Notes-ruRU: Весь шёпот в одном лёгком окне, один разговор на человека, с видами: Все, Гильдия, Набор, Друзья, Прочие и Battle.net.
+## Author: Joshua
+## Version: @project-version@
+## X-Curse-Project-ID: REPLACE_WITH_CURSEFORGE_PROJECT_ID
+## OptionalDeps: BoL_Core, BoL_Recruiter, GuildKeeper, GuildWhispers, WIM
+## SavedVariables: BoLWhispersDB
+## IconTexture: Interface\Icons\INV_Letter_15
+
+# BoL Whispers stands alone: no ## Dependencies. GuildKeeper or BoL Core, when installed, tell it who joined when,
+# who recruiting contacted and what the welcome and the recruiting whispers say (Host.lua). GuildWhispers and WIM
+# load first so their saved data can be brought over (Import.lua). Bindings.xml loads by itself.
+Locales\Locales.lua
+Locales\enUS.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\frFR.lua
+Locales\ruRU.lua
+Core.lua
+Host.lua
+Views.lua
+Import.lua
+UI.lua
+Settings.lua
+Events.lua

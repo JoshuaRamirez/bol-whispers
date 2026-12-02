@@ -1,0 +1,14 @@
+# BigWigs packager settings for the BoL Whispers CurseForge project (the version is the release tag's,
+# @project-version@ in the .toc, 0.1.0 the first). BoL Whispers stands alone: no required dependency; GuildKeeper,
+# BoL Core and BoL Recruiter are optional (its .toc's ## OptionalDeps), so none is listed here.
+package-as: BoL_Whispers
+
+ignore:
+  - .github
+  - Tests
+  - .luacheckrc
+  - .luarc.json
+  - selene.toml
+  - wow.yml
+
+enable-nolib-creation: no
