@@ -7,7 +7,7 @@
 ## Notes-ruRU: Весь шёпот в одном лёгком окне, один разговор на человека, с видами: Все, Гильдия, Набор, Друзья, Прочие и Battle.net.
 ## Author: Blades of Law
 ## Version: @project-version@
-## X-Curse-Project-ID: REPLACE_WITH_CURSEFORGE_PROJECT_ID
+## X-Curse-Project-ID: 1849456
 ## OptionalDeps: BoL_Core, BoL_Recruiter, GuildKeeper, GuildWhispers, WIM
 ## SavedVariables: BoLWhispersDB
 ## IconTexture: Interface\Icons\INV_Letter_15
