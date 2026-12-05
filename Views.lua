@@ -5,7 +5,7 @@
 --   all      every listed conversation
 --   guild    a character on the roster now, or one filed while on it (who has left keeps it, marked)
 --   leads    recruiting replies: not the guild's, recruiting contacted them, and they wrote (only with
---            GuildKeeper or BoL Recruiter; the tab is not shown without one)
+--            GuildKeeper; the tab is not shown without one)
 --   friends  a character on the friends list now
 --   others   a character in none of guild, leads, friends
 --   bn       Battle.net friends

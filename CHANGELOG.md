@@ -12,6 +12,18 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Added
 
+- **Shift-click a name** (2026-12-02): in the list, over the thread and at the start of their lines, shift-click puts
+  the name in the chat you are typing (this window's reply box when you are typing there, else the game's open chat
+  box; with none open, a line says to open one). A plain click does what it did. Not for a Battle.net friend, whose
+  shown name is the game's protected string. No /who is sent.
+
+### Changed
+
+- **Unread is sky blue** (2026-12-02): an unread row's bar, name and count, the tabs' counts and the button's glow
+  are sky blue; a read row not yet answered has a gold bar and a white name; read and answered has no bar. The
+  selected row is a neutral band, so it never reads as either. (They were the other way round: gold unread, blue
+  unanswered, and a gold selection.)
+
 - **Dropdowns and a sort direction toggler** (2026-12-01): Sort by and Filter are dropdowns again (an arrow, and a
   titled list with the current choice marked; Sort by also offers Descending / Ascending); **Last I sent** and **Last
   they sent** by name; a square **up / down arrow** turns the order around for any field and is kept when the field
@@ -26,7 +38,7 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
   Up / Down / Tab in the reply box; Enter in the filter opens the first match and Escape empties it; one-click read or
   unread on a row; **Mark all read** with **Undo**; `/bolw next` and its key binding. Before and after: `Forever/Docs/bol-whispers/02-click-audit-and-presence.md`.
 - **Every whisper in one window**, one conversation per person, character and Battle.net, in and out.
-- **Views**: All, Guild (the default), Recruiting replies (with GuildKeeper or BoL Recruiter), Friends, Others and
+- **Views**: All, Guild (the default), Recruiting replies (with GuildKeeper), Friends, Others and
   Battle.net, each with its unread count.
 - **The alert**: the button counts unread whispers and glows; the game's icon flashes when it is in the background; a
   sound if you want one. Recruiting replies count only on their own tab unless you ask for them.

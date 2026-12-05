@@ -116,6 +116,8 @@ NS.AddLocale("enUS", {
 	AGO_HOUR = "%d h ago",
 	AGO_DAY = "%d d ago",
 	UNKNOWN_TIP = "Not in your guild, friends or group, so the game does not say. It shows online after they whisper you, and offline when a whisper to them fails.",
+	NAME_SHIFT_TIP = "Shift-click: put the name in the chat you are typing.",
+	NAME_OPEN_CHAT = "Open your chat box first (Enter), then shift-click the name.",
 	OFFLINE_NOTICE = "Offline - a whisper won't reach them until they log back in.",
 	CAME_ONLINE = "-- %s came online --",
 	WENT_OFFLINE = "-- %s went offline --",

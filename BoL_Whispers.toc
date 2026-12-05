@@ -8,12 +8,13 @@
 ## Author: Blades of Law
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1849456
-## OptionalDeps: BoL_Core, BoL_Recruiter, GuildKeeper, GuildWhispers, WIM
+## OptionalDeps: GuildKeeper, GuildWhispers, WIM
 ## SavedVariables: BoLWhispersDB
 ## IconTexture: Interface\Icons\INV_Letter_15
 
-# BoL Whispers stands alone: no ## Dependencies. GuildKeeper or BoL Core, when installed, tell it who joined when,
-# who recruiting contacted and what the welcome and the recruiting whispers say (Host.lua). GuildWhispers and WIM
+# BoL Whispers stands alone: no ## Dependencies. GuildKeeper, when installed, tells it who joined when, who
+# recruiting contacted and what the welcome and the recruiting whispers say (Host.lua), and carries its keeping rules
+# to guildmates (Sync.lua). GuildWhispers and WIM
 # load first so their saved data can be brought over (Import.lua). Bindings.xml loads by itself.
 Locales\Locales.lua
 Locales\enUS.lua
@@ -28,3 +29,4 @@ Import.lua
 UI.lua
 Settings.lua
 Events.lua
+Sync.lua

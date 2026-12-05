@@ -45,7 +45,12 @@ Style.TINTS = {
 	promote = { 0.35, 0.90, 0.45 },
 	demote  = { 1.0, 0.72, 0.25 },
 	remove  = { 1.0, 0.45, 0.45 },
-	unread  = { 1.0, 0.82, 0.0 },
+	-- His words, 2026-12-02: "the blue and yellow is confusing", then "actually swap the colors". Sky blue is
+	-- unread (the row's bar, its name and count, the tabs' counts, the button's glow); gold is read but not yet
+	-- answered (the bar only, the name stays white); read and answered has no bar. Gold stays the game's own for
+	-- titles and lit toggles; the selected row is a neutral band, so it never reads as either.
+	unread  = { 0.45, 0.78, 1.0 },
+	waiting = { 1.0, 0.82, 0.0 },
 	gold    = { 1.0, 0.82, 0.0 },
 	muted   = { 0.55, 0.55, 0.55 },
 }
@@ -183,13 +188,15 @@ function UI.When(t, now)
 end
 
 function UI.ButtonText(unread)
-	if unread and unread > 0 then return L["BUTTON_NEW"]:format(unread) end
+	if unread and unread > 0 then return Style.Hex("unread") .. L["BUTTON_NEW"]:format(unread) .. "|r" end
 	return L["BUTTON"]
 end
 
-function UI.ThreadLine(name, r, now)
+--- One line of the thread. With `linked`, their name is a link a shift-click puts in chat.
+function UI.ThreadLine(name, r, now, linked)
 	local grey, gold = Style.Hex("muted"), Style.Hex("gold")
 	local who = r.out and (grey .. L["ME"] .. "|r") or (gold .. name .. "|r")
+	if linked and not r.out then who = "|H" .. UI.NAME_LINK .. "|h" .. who .. "|h" end
 	return ("%s[%s]|r %s: %s"):format(grey, UI.When(r.t, now), who, r.text)
 end
 
@@ -320,6 +327,97 @@ local function tooltip(widget, text, title)
 end
 
 -- ---------------------------------------------------------------------------
+-- Shift-click on a name
+-- ---------------------------------------------------------------------------
+-- The guild lead, 2026-12-02: "i want to be able to shift click on their names". A name in the list, over the
+-- thread and at the start of their lines: shift-click puts it in the chat he is typing, as GuildKeeper's whisper
+-- window and other addons do. Where it goes: this window's own reply box when the keys are in it, else the game's
+-- open chat box (through the game's own call, reached as _G.X), else a line says to open one. A plain click is
+-- untouched. Never a /who: only the name is written.
+
+--- The name shift-click writes: a character's, without the suffix. Nil for a Battle.net friend (the name the game
+--- shows is a protected string an addon may not read, and a BattleTag is no name chat can use) and for anything
+--- the game hid.
+function UI.ChatName(key)
+	local c = key and BW.db.convs[key]
+	if not c or c.kind == "bn" then return nil end
+	local shown = BW.Display((Views.Name(key, c))) -- "?" for a name the game hid, or none
+	if shown == "?" then return nil end
+	return shown
+end
+
+--- Whether the Shift key is down (false where the game does not say).
+function UI.ShiftDown()
+	local down = _G.IsShiftKeyDown
+	return type(down) == "function" and BW.Clear(down()) == true
+end
+
+--- The game's chat call `name` (ChatFrameUtil's on newer clients, the ChatEdit_ global on older), or nil.
+local function chatCall(newer, older)
+	local util = _G.ChatFrameUtil
+	local fn = type(util) == "table" and util[newer] or nil
+	if type(fn) ~= "function" then fn = _G[older] end
+	return type(fn) == "function" and fn or nil
+end
+
+--- Puts the name of `key`'s conversation in the chat he is typing. True when it went in.
+function UI.InsertName(key)
+	local name = UI.ChatName(key)
+	if not name then return false end
+	local f = UI.frame
+	local box = f and f.box
+	if box and box:IsShown() and box:HasFocus() then
+		box:Insert(name)
+		return true
+	end
+	local active, insert = chatCall("GetActiveWindow", "ChatEdit_GetActiveWindow"),
+		chatCall("InsertLink", "ChatEdit_InsertLink")
+	if not (active and insert) then return false end -- a client without the calls: nothing to say
+	if active() then return insert(name) ~= false end
+	NS.Print(L["NAME_OPEN_CHAT"])
+	return false
+end
+
+--- A shift-click on a character's name: true when it was one (the name went in, a line said how, or the client has
+--- no chat call to put it in), so the caller does nothing else; false for any other click, which then does what it
+--- always did.
+function UI.NameClick(key, button)
+	if button ~= nil and button ~= "LeftButton" then return false end
+	if not UI.ShiftDown() or not UI.ChatName(key) then return false end
+	UI.InsertName(key)
+	return true
+end
+
+--- The link a thread line's name is wrapped in, so a shift-click on it can be heard.
+UI.NAME_LINK = "addon:BoLWhispers:name"
+
+--- The tip over a name: the name, and what shift-click does with it.
+function UI.NameTip(owner, key, anchor)
+	local name = UI.ChatName(key)
+	local tip = _G.GameTooltip
+	if not (name and tip) then return end
+	tip:SetOwner(owner, anchor or "ANCHOR_TOP")
+	tip:AddLine(name, 1, 0.82, 0)
+	tip:AddLine(L["NAME_SHIFT_TIP"], 1, 1, 1, true)
+	tip:Show()
+end
+
+--- Fits the button over the thread's heading to the name alone (not the rank after it); none for a Battle.net
+--- friend, whose name shift-click does not write.
+function UI.SizeHeadName(f, name, bn)
+	local b = f.headName
+	if bn or type(name) ~= "string" or BW.IsSecret(name) then
+		b:Hide()
+		return
+	end
+	local measure = f.headMeasure
+	measure:SetText(name)
+	local w = measure.GetStringWidth and measure:GetStringWidth() or 0
+	b:SetWidth(math.max(DOT, math.min(f.head:GetWidth(), math.ceil(tonumber(w) or 0) + 4)))
+	b:Show()
+end
+
+-- ---------------------------------------------------------------------------
 -- The view in use
 -- ---------------------------------------------------------------------------
 
@@ -430,12 +528,12 @@ local function buildButton()
 	b:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePoint(self, "button") end)
 	b:SetScript("OnClick", function() UI.Toggle() end)
 	tooltip(b, function() return L["BUTTON_TIP"] end, L["TITLE"])
-	-- The alert: its own soft gold pulse over the button while something unread alerts (never Blizzard's action
+	-- The alert: its own soft sky-blue pulse, unread's colour, over the button while something unread alerts (never Blizzard's action
 	-- button glow, which would carry this addon's taint into the action bars).
 	local glow = b:CreateTexture(nil, "OVERLAY")
 	glow:SetPoint("TOPLEFT", -3, 3)
 	glow:SetPoint("BOTTOMRIGHT", 3, -3)
-	glow:SetColorTexture(1, 0.82, 0, 0.35)
+	glow:SetColorTexture(Style.TINTS.unread[1], Style.TINTS.unread[2], Style.TINTS.unread[3], 0.35)
 	glow:SetBlendMode("ADD")
 	glow:Hide()
 	local pulse = glow:CreateAnimationGroup()
@@ -464,6 +562,7 @@ end
 
 local function rowClick(r, button)
 	if not r.key then return end
+	if UI.NameClick(r.key, button) then return end -- shift-click: the name into chat, the selection kept
 	if button == "RightButton" then
 		UI.RowMenu(r, r.key)
 	else
@@ -516,6 +615,7 @@ function UI.DotTip(owner, key)
 	local col = Style.TINTS[UI.PresenceTint(p)]
 	tip:AddLine(UI.PresenceText(p, now), col[1], col[2], col[3], true)
 	if p.state == "unknown" then tip:AddLine(L["UNKNOWN_TIP"], 1, 1, 1, true) end
+	if UI.ChatName(key) then tip:AddLine(L["NAME_SHIFT_TIP"], 0.7, 0.7, 0.7, true) end
 	tip:Show()
 end
 
@@ -526,7 +626,7 @@ local function buildRow(parent, i, rowH)
 	r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
 	r.sel = r:CreateTexture(nil, "BACKGROUND")
 	r.sel:SetAllPoints()
-	r.sel:SetColorTexture(1, 0.82, 0, 0.18)
+	r.sel:SetColorTexture(1, 1, 1, 0.12) -- neutral: over a blue or a gold bar it reads as neither
 	r.sel:Hide()
 	r.accent = r:CreateTexture(nil, "ARTWORK")
 	r.accent:SetPoint("TOPLEFT", r, "TOPLEFT", 1, -2)
@@ -616,13 +716,13 @@ function UI.DrawTabs(f, unread)
 	for _, v in ipairs(offered) do shown[v] = true end
 	local prev
 	local current = UI.View()
-	local gold = Style.Hex("unread")
+	local blue = Style.Hex("unread")
 	for _, view in ipairs(BW.VIEWS) do
 		local t = f.tabs[view]
 		if shown[view] then
 			local n = unread[view] or 0
 			local label = L["VIEW_" .. view:upper()]
-			if n > 0 then label = gold .. label .. " (" .. n .. ")|r" end
+			if n > 0 then label = blue .. label .. " (" .. n .. ")|r" end
 			fitText(t, label, 56)
 			t:ClearAllPoints()
 			if prev then
@@ -870,6 +970,25 @@ local function buildThread(f, right, listH)
 	f.head:SetPoint("TOPLEFT", f, "TOPLEFT", right, -TOP - 4)
 	f.head:SetWidth(W - right - 12)
 	f.head:SetWordWrap(true)
+	-- Over the name: shift-click puts it in chat. Sized to the name each time the thread is drawn.
+	local headName = CreateFrame("Button", nil, f)
+	headName:SetPoint("TOPLEFT", f.head, "TOPLEFT", 0, 0)
+	headName:SetHeight(Style.LinesHeight(1, "LABEL", 14))
+	headName:RegisterForClicks("LeftButtonUp")
+	-- A drag on the name still moves the window, as it did before the name was a button.
+	headName:RegisterForDrag("LeftButton")
+	headName:SetScript("OnDragStart", function() f:StartMoving() end)
+	headName:SetScript("OnDragStop", function() f:StopMovingOrSizing() savePoint(f, "window") end)
+	headName:SetScript("OnClick", function(_, button) UI.NameClick(UI.selected, button) end)
+	headName:SetScript("OnEnter", function(self) UI.NameTip(self, UI.selected) end)
+	headName:SetScript("OnLeave", hideTip)
+	headName:Hide()
+	f.headName = headName
+	-- Measures the name alone, unseen, in the heading's font.
+	local measure = Style.Text(f, "LABEL", nil, nil, "BACKGROUND")
+	measure:SetWordWrap(false)
+	measure:Hide()
+	f.headMeasure = measure
 
 	-- The presence badge under the name: a tinted pill, "Online - Guild - Elwynn Forest".
 	local badge = Style.Text(f, "HINT", "", nil, "ARTWORK")
@@ -912,6 +1031,13 @@ local function buildThread(f, right, listH)
 	thread:SetFading(false)
 	thread:SetMaxLines(BW.LINES_MAX + 10)
 	thread:SetHyperlinksEnabled(true)
+	thread:SetScript("OnHyperlinkClick", function(_, link, _, button)
+		if link == UI.NAME_LINK then UI.NameClick(UI.selected, button) end
+	end)
+	thread:SetScript("OnHyperlinkEnter", function(self, link)
+		if link == UI.NAME_LINK then UI.NameTip(self, UI.selected, "ANCHOR_CURSOR") end -- at the name, not the thread
+	end)
+	thread:SetScript("OnHyperlinkLeave", hideTip)
 	thread:EnableMouseWheel(true)
 	thread:SetScript("OnMouseWheel", function(self, delta)
 		if delta > 0 then self:ScrollUp() else self:ScrollDown() end
@@ -1374,12 +1500,18 @@ function UI.RowTimeText(item, sort, unreadFirst, stickyKey, now)
 	return UI.When(t, now)
 end
 
+--- The bar down a row's left edge: sky blue unread, gold read but not answered, none read and answered.
+function UI.AccentTint(item)
+	if (item.unread or 0) > 0 then return "unread" end
+	if item.unanswered then return "waiting" end
+	return nil
+end
+
 local function drawAccent(accent, item)
-	if item.unread > 0 then
-		accent:SetColorTexture(1, 0.82, 0, 0.85)
-		accent:Show()
-	elseif item.unanswered then
-		accent:SetColorTexture(0.45, 0.78, 1.0, 0.75)
+	local tint = UI.AccentTint(item)
+	local c = tint and Style.TINTS[tint]
+	if c then
+		accent:SetColorTexture(c[1], c[2], c[3], 0.85)
 		accent:Show()
 	else
 		accent:Hide()
@@ -1508,7 +1640,7 @@ local function drawPresence(f, key, c, now)
 end
 
 --- The saved lines, with this session's "came online" / "went offline" lines among them by time (never saved).
-local function writeThread(thread, lines, marks, plain, now)
+local function writeThread(thread, lines, marks, plain, now, linked)
 	local nm = marks and #marks or 0
 	local mi = 1
 	for _, line in ipairs(lines) do
@@ -1518,7 +1650,7 @@ local function writeThread(thread, lines, marks, plain, now)
 				thread:AddMessage(UI.MarkLine(plain, marks[mi], now))
 				mi = mi + 1
 			end
-			thread:AddMessage(UI.ThreadLine(plain, r, now))
+			thread:AddMessage(UI.ThreadLine(plain, r, now, linked))
 		end
 	end
 	for i = mi, nm do thread:AddMessage(UI.MarkLine(plain, marks[i], now)) end
@@ -1535,6 +1667,7 @@ local function drawThread(f, db, listed, now)
 		UI.threadDrawn = pick
 		f.thread:Clear()
 		f.head:SetText("")
+		f.headName:Hide()
 		f.pick:SetText(pick)
 		f.box:ClearFocus() -- a hidden box must not keep the keys
 		f.box:Hide()
@@ -1558,7 +1691,8 @@ local function drawThread(f, db, listed, now)
 	UI.threadDrawn = drawing
 	f.thread:Clear()
 	f.head:SetText(head)
-	writeThread(f.thread, lines, marks, plain, now)
+	UI.SizeHeadName(f, name, c.kind == "bn")
+	writeThread(f.thread, lines, marks, plain, now, UI.ChatName(key) ~= nil)
 	f.thread:ScrollToBottom()
 	f.pick:SetText("")
 	f.box:Show()

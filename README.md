@@ -1,7 +1,7 @@
 # BoL Whispers
 
 Every whisper in one slim window, one conversation per person, with views. World of Warcraft: Forever
-(`_forever_`, Interface `16001`). Stands alone; uses GuildKeeper or BoL Core when they are installed.
+(`_forever_`, Interface `16001`). Stands alone; uses GuildKeeper when it is installed.
 
 The guild lead, 2026-11-27: "i want something slim that replaces wim, based on what i have for guild whispers what
 about a generic one? what if i expand that and rename it to support any whispers with options to see just the guild
@@ -14,12 +14,14 @@ without their look."
 - **The button** "Whispers" sits on screen from login (bottom left the first time; drag it anywhere). With something
   unread it reads **Whispers (3)** and glows. Click it to open or close the window; `/bolw` does the same.
 - **The views**, tabs across the top, each with its unread count: **All**, **Guild** (the default), **Recruiting**
-  (replies to recruiting whispers; shown when GuildKeeper or BoL Recruiter is installed), **Friends**, **Others**,
+  (replies to recruiting whispers; shown when GuildKeeper is installed), **Friends**, **Others**,
   **Battle.net**. The view chosen is remembered. Someone in no guild sees All in place of an empty Guild view.
-- **The list and the thread**: one row per person, newest first, with the name (gold with a count when unread), the
-  time, who they are (rank, "not in the guild now", recruiting reply, friend, Battle.net) and the last line. Click a
-  row to read the conversation on the right; type under it and press Enter, or **Whisper**. A line you send appears
-  when the server echoes it, so a whisper the game refused is never shown as said.
+- **The list and the thread**: one row per person, newest first, with the name (sky blue with a count when unread),
+  a bar down its left edge (sky blue unread, gold read but not yet answered, none once answered), the time, who they
+  are (rank, "not in the guild now", recruiting reply, friend, Battle.net) and the last line. Click a row to read the
+  conversation on the right; type under it and press Enter, or **Whisper**. A line you send appears when the server
+  echoes it, so a whisper the game refused is never shown as said. **Shift-click a name** (in the list, over the
+  thread, or at the start of their lines) to put it in the chat you are typing; not for a Battle.net friend.
 - **Sort and filter**, the bar under the tabs: a **Sort by** dropdown (latest whisper, last they sent, last I sent,
   first whisper, join time (GuildKeeper's) or name) and beside it an **up / down arrow** that turns the order around
   for whichever field is picked, and stays when the field changes. Sorted by last I sent or last they sent, a
@@ -87,7 +89,8 @@ without their look."
 | File | Job |
 | --- | --- |
 | `Core.lua` | keys, lines, filing (character and Battle.net), pitches, bounds, days, sending |
-| `Host.lua` | what it reads from GuildKeeper or BoL Core: welcome and pitch templates, the ledger, join times |
+| `Host.lua` | what it reads from GuildKeeper: welcome and pitch templates, the ledger, join times |
+| `Sync.lua` | the keeping rules (keepDays, keepGuild) through GuildKeeper's courier sync; conversations are never synced |
 | `Views.lua` | the six views, news, the list, the alert count |
 | `Import.lua` | GuildWhispers and WIM brought over |
 | `UI.lua` | the button, the window, `/bolw`, the key bindings' names |

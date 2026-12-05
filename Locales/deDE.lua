@@ -116,6 +116,8 @@ NS.AddLocale("deDE", {
 	AGO_HOUR = "vor %d Std.",
 	AGO_DAY = "vor %d T.",
 	UNKNOWN_TIP = "Nicht in deiner Gilde, deinen Freunden oder deiner Gruppe, daher sagt das Spiel nichts. Online, sobald die Person dir flüstert; offline, wenn ein Flüstern an sie scheitert.",
+	NAME_SHIFT_TIP = "Shift-Klick: den Namen in den Chat setzen, den du gerade schreibst.",
+	NAME_OPEN_CHAT = "Öffne zuerst dein Chatfeld (Enter), dann Shift-Klick auf den Namen.",
 	OFFLINE_NOTICE = "Offline - ein Flüstern erreicht die Person erst, wenn sie sich wieder anmeldet.",
 	CAME_ONLINE = "-- %s ist jetzt online --",
 	WENT_OFFLINE = "-- %s ist jetzt offline --",

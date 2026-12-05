@@ -116,6 +116,8 @@ NS.AddLocale("esES", {
 	AGO_HOUR = "hace %d h",
 	AGO_DAY = "hace %d d",
 	UNKNOWN_TIP = "No está en tu hermandad, amigos ni grupo, así que el juego no lo dice. Aparece en línea cuando te susurra, y desconectado cuando falla un susurro a esa persona.",
+	NAME_SHIFT_TIP = "Mayús-clic: poner el nombre en el chat que estás escribiendo.",
+	NAME_OPEN_CHAT = "Abre primero tu cuadro de chat (Intro) y luego Mayús-clic en el nombre.",
 	OFFLINE_NOTICE = "Desconectado - un susurro no le llegará hasta que vuelva a conectarse.",
 	CAME_ONLINE = "-- %s se ha conectado --",
 	WENT_OFFLINE = "-- %s se ha desconectado --",

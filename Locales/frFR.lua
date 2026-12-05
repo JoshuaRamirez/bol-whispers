@@ -116,6 +116,8 @@ NS.AddLocale("frFR", {
 	AGO_HOUR = "il y a %d h",
 	AGO_DAY = "il y a %d j",
 	UNKNOWN_TIP = "Hors de votre guilde, de vos amis et du groupe : le jeu ne le dit pas. En ligne dès qu'on vous chuchote, hors ligne quand un chuchotement échoue.",
+	NAME_SHIFT_TIP = "Maj-clic : mettre le nom dans le message que vous écrivez.",
+	NAME_OPEN_CHAT = "Ouvrez d'abord votre zone de discussion (Entrée), puis Maj-clic sur le nom.",
 	OFFLINE_NOTICE = "Hors ligne - un chuchotement ne lui parviendra pas avant sa reconnexion.",
 	CAME_ONLINE = "-- %s s'est connecté(e) --",
 	WENT_OFFLINE = "-- %s s'est déconnecté(e) --",

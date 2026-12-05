@@ -1,14 +1,13 @@
--- Host.lua: what BoL Whispers reads from GuildKeeper or BoL Core when one is installed, and nothing when not.
+-- Host.lua: what BoL Whispers reads from GuildKeeper when it is installed, and nothing when not.
 --
--- BoL Whispers stands alone (no ## Dependencies): anyone can use it. When the guild lead's GuildKeeper or an
--- officer's BoL Core and BoL Recruiter are installed it reads four things from them, every call in pcall so a
--- change on their side can only show more, never break this:
+-- BoL Whispers stands alone (no ## Dependencies): anyone can use it. When GuildKeeper is installed it reads four
+-- things from it, every call in pcall so a change on its side can only show more, never break this:
 --   * when each member joined (Census.Members, joinedAt): the "Join time" sort and filter;
 --   * who recruiting has contacted (Ledger.ResolveKey, Ledger.Get): the Recruiting replies view;
 --   * his welcome lines (Templates.Welcome, Retired, SEEDS, the follow-up, the schema's older wordings): a
 --     conversation holding only his welcome is not listed (GuildWhispers 1.1.0's rule);
 --   * his recruiting pitches (Templates.All): a pitch alone is kept apart, not listed (Core.lua).
--- The core is found by its one global: BoL (BoL Core, from GuildKeeper 3.0.0 on) else GuildKeeper (before it).
+-- The core is found by its one global, GuildKeeper (an ## OptionalDeps, so it has loaded first when installed).
 --
 -- RECOGNISING A TEMPLATED LINE (GuildWhispers 1.1.0, AddonDevelopment.md §1z): by the template, never a copied
 -- string. A {token} becomes any text, every space run optional, the rest is escaped and anchored, and a template
@@ -27,9 +26,7 @@ Host.gen = 0 -- bumped whenever a set of patterns changes, so answers built on t
 
 --- The core's table, or nil.
 function Host.Core()
-	local core = rawget(_G, "BoL")
-	if type(core) == "table" then return core end
-	core = rawget(_G, "GuildKeeper")
+	local core = rawget(_G, "GuildKeeper")
 	if type(core) == "table" then return core end
 	return nil
 end
