@@ -84,6 +84,7 @@ NS.AddLocale("esES", {
 	WIM_IMPORTED = "De WIM: %d conversaciones en las que alguien escribió ya están aquí.",
 	HELP = "/bolw abre o cierra la ventana. /bolw reply responde al último susurro. /bolw next abre el siguiente sin leer. /bolw settings abre las opciones.",
 	DIAG = "Diagnóstico desde el inicio de sesión o el último /bolw diag reset (tiempos en milisegundos):",
+	CANT_OPEN_COMBAT = "El juego no abre la ventana de opciones en combate. Escribe /bolw settings después del combate.",
 	UNREAD_FIRST = "Sin leer primero",
 	UNREAD_FIRST_TIP = "Mantiene las conversaciones sin leer fijadas arriba en la lista.",
 	UNANSWERED = "Sin responder",

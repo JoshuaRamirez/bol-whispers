@@ -84,6 +84,7 @@ NS.AddLocale("deDE", {
 	WIM_IMPORTED = "Aus WIM: %d Gespräche, in denen jemand geschrieben hat, sind jetzt hier.",
 	HELP = "/bolw öffnet oder schließt das Fenster. /bolw reply antwortet auf das letzte Flüstern. /bolw next öffnet das nächste ungelesene. /bolw settings öffnet die Einstellungen.",
 	DIAG = "Diagnose seit der Anmeldung oder dem letzten /bolw diag reset (Zeiten in Millisekunden):",
+	CANT_OPEN_COMBAT = "Im Kampf öffnet das Spiel das Optionsfenster nicht. Nach dem Kampf noch einmal /bolw settings eingeben.",
 	UNREAD_FIRST = "Ungelesene zuerst",
 	UNREAD_FIRST_TIP = "Hält ungelesene Gespräche oben in der Liste fest.",
 	UNANSWERED = "Unbeantwortet",

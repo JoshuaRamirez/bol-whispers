@@ -136,10 +136,20 @@ local function takeSettings(db, src)
 end
 
 --- One GuildWhispers conversation into this database. Returns how many lines were new.
-local function takeConv(db, key, sc)
+--- `since` = when this database last read GuildWhispers' file (nil the first time). That file is never written here,
+--- so every older line in it was already offered at that read: taking them again would bring back the lines
+--- retention removed since, and count them unread at every login (2026-12-05). Only lines it wrote since are new.
+local function takeConv(db, key, sc, since)
 	local c = conv(db, key)
 	c.kind = "char"
-	local added = Import.MergeInto(c, sc.lines, sc.unread)
+	local from = sc.lines
+	if since then
+		from = {}
+		for _, line in ipairs(sc.lines) do
+			if lineTime(line) >= since then from[#from + 1] = line end
+		end
+	end
+	local added = Import.MergeInto(c, from, sc.unread)
 	if type(c.name) ~= "string" then c.name = type(sc.name) == "string" and sc.name or key end
 	if type(c.addr) ~= "string" and type(sc.addr) == "string" then c.addr = sc.addr end
 	-- GuildWhispers keeps when a conversation began apart from its lines (trimming them keeps it), and so does this.
@@ -158,9 +168,10 @@ function Import.FromGuildWhispers(db, src, now)
 	if type(src) ~= "table" or type(src.convs) ~= "table" then return "none" end
 	if (tonumber(src.schema) or 1) > Import.SOURCE_SCHEMA then return "newer" end
 	local convs, added, lines = 0, 0, 0
+	local since = db.imported.GuildWhispers and tonumber(db.imported.GuildWhispers.last)
 	for key, sc in pairs(src.convs) do
 		if type(key) == "string" and type(sc) == "table" and type(sc.lines) == "table" then
-			added = added + takeConv(db, key, sc)
+			added = added + takeConv(db, key, sc, since)
 			convs = convs + 1
 			lines = lines + #sc.lines
 		end

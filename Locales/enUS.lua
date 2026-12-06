@@ -84,6 +84,7 @@ NS.AddLocale("enUS", {
 	WIM_IMPORTED = "From WIM: %d conversations where someone wrote are here now.",
 	HELP = "/bolw opens or closes the window. /bolw reply answers the last whisper. /bolw next opens the next unread. /bolw settings opens the settings.",
 	DIAG = "Diagnostics since login or the last /bolw diag reset (times in milliseconds):",
+	CANT_OPEN_COMBAT = "The game does not open the options window in combat. Type /bolw settings again after the fight.",
 	UNREAD_FIRST = "Unread first",
 	UNREAD_FIRST_TIP = "Keep unread conversations pinned at the top of the list.",
 	UNANSWERED = "Unanswered",

@@ -879,13 +879,18 @@ function BW.HearBn(db, text, id, out, now)
 end
 
 --- Files the Battle.net whispers that waited for the friends list; those still unknown wait on. Returns how many
---- were filed.
-function BW.FlushBn(db)
+--- were filed. `onFiled(c, out)`, when given, runs for each one filed: what a whisper heard at once gets (the alert,
+--- the online mark) is owed to one filed late too (2026-12-05).
+function BW.FlushBn(db, onFiled)
 	local waiting = BW.bnPending
 	BW.bnPending = {}
 	local filed = 0
 	for _, p in ipairs(waiting) do
-		if BW.HearBn(db, p.text, p.id, p.out, p.t) == "filed" then filed = filed + 1 end
+		local result, c = BW.HearBn(db, p.text, p.id, p.out, p.t)
+		if result == "filed" then
+			filed = filed + 1
+			if onFiled then onFiled(c, p.out) end
+		end
 	end
 	return filed
 end

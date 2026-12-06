@@ -154,8 +154,17 @@ function on.FRIENDLIST_UPDATE()
 	changed()
 end
 
+--- A Battle.net whisper filed into conversation `c`, at once or after waiting for the friends list: they are online,
+--- and one from them alerts.
+local function bnFiled(c, out)
+	local key = BW.BnKey(c.tag)
+	Presence.Hint(key, true, "whisper", time())
+	Presence.Track(BW.db, time(), { [key] = true })
+	if not out then BW.Alert(key, c) end
+end
+
 function on.BN_FRIEND_INFO_CHANGED()
-	local filed = #BW.bnPending > 0 and BW.FlushBn(BW.db) > 0
+	local filed = #BW.bnPending > 0 and BW.FlushBn(BW.db, bnFiled) > 0
 	local moved = presenceMoved(Presence.SetSource("bn", BW.ReadBnPresence(), time()))
 	if filed or moved then changed() end
 end
@@ -208,12 +217,7 @@ function on.CHAT_MSG_WHISPER_INFORM(...) heard(true, ...) end
 local function heardBn(out, text, ...)
 	local id = select(12, ...)
 	local result, c = BW.HearBn(BW.db, text, id, out)
-	if result == "filed" then
-		local key = BW.BnKey(c.tag)
-		Presence.Hint(key, true, "whisper", time())
-		Presence.Track(BW.db, time(), { [key] = true })
-	end
-	if result == "filed" and not out then BW.Alert(BW.BnKey(c.tag), c) end
+	if result == "filed" then bnFiled(c, out) end
 	if result ~= "ignored" then changed() end
 end
 function on.CHAT_MSG_BN_WHISPER(...) heardBn(false, ...) end

@@ -123,6 +123,12 @@ end
 
 --- Opens the page in the game's Settings.
 function Settings.Open()
+	-- Not in combat: the game does not open the options window in a fight (GuildPolls' CANT_OPEN_COMBAT). Nothing is
+	-- called; he types it again after the fight.
+	if type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown() then
+		NS.Print(L["CANT_OPEN_COMBAT"])
+		return false
+	end
 	local S = _G.Settings
 	local c = Settings.category
 	if not c or type(S) ~= "table" or type(S.OpenToCategory) ~= "function" then return false end
