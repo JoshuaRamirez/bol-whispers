@@ -19,6 +19,10 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Changed
 
+- **Listed under GuildKeeper** (2026-12-06, 0.2.2): the .toc says `## Group: GuildKeeper`, so the game's AddOns list
+  shows BoL Whispers under GuildKeeper with the guild's other addons. Without GuildKeeper the list shows it on its own
+  (the client puts an addon whose group is missing at the top level); it still loads alone either way.
+
 - **Unread is sky blue** (2026-12-02): an unread row's bar, name and count, the tabs' counts and the button's glow
   are sky blue; a read row not yet answered has a gold bar and a white name; read and answered has no bar. The
   selected row is a neutral band, so it never reads as either. (They were the other way round: gold unread, blue
