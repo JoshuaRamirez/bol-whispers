@@ -86,9 +86,12 @@ BW.on = on
 
 function on.ADDON_LOADED(name)
 	if name ~= "BoL_Whispers" then return end
+	local firstInstall = type(_G.BoLWhispersDB) ~= "table"
 	BW.db = BW.LoadDB(_G.BoLWhispersDB)
 	_G.BoLWhispersDB = BW.db
 	if BW.db.newer then return end
+	-- GuildKeeper's what's new window (Host.lua): a first install records this version without showing it.
+	NS.Host.RegisterWhatsNew(firstInstall)
 	for _, e in ipairs(BW.EVENTS) do pcall(frame.RegisterEvent, frame, e) end
 	-- GuildWhispers and WIM are ## OptionalDeps, so they have loaded and their saved data is here; WIM may reshape
 	-- its own at login, so both are read now.

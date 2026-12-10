@@ -244,3 +244,48 @@ function Host.JoinTimes(now)
 	end
 	return out
 end
+
+-- ---------------------------------------------------------------------------
+-- What's new
+-- ---------------------------------------------------------------------------
+-- GuildKeeper's "what's new" window (its Core/WhatsNew.lua, one window for every addon of the suite) shows these
+-- notes once per account after an update, never in combat, never on a first install. Without GuildKeeper nothing
+-- is registered and nothing shows. The version and the lines are the release's (Forever/Publish/BoL_Whispers/
+-- RELEASE): a new version is what makes the window show again, so both change with every release.
+
+Host.WHATS_NEW_KEY = "BoL_Whispers"
+Host.WHATS_NEW_VERSION = "0.3.0"
+
+--- The notes for this release, in the client's language: `**word**` is drawn in gold.
+function Host.WhatsNewSpec(fresh)
+	local L = NS.L
+	return { name = L["TITLE"], version = Host.WHATS_NEW_VERSION, fresh = fresh == true, sections = {
+		{ heading = L["WN_H"], items = { L["WN_WINDOW"], L["WN_AGAIN"] } },
+	} }
+end
+
+--- GuildKeeper's what's new, or nil when it is not installed.
+function Host.WhatsNew()
+	local core = Host.Core()
+	local wn = core and core.WhatsNew
+	if type(wn) == "table" and type(wn.Register) == "function" then return wn end
+	return nil
+end
+
+--- Registers this release's notes with GuildKeeper. `fresh`: BoL Whispers had no saved data (a first install), so
+--- the version is recorded without showing. True when registered.
+function Host.RegisterWhatsNew(fresh)
+	local wn = Host.WhatsNew()
+	if not wn then return false end
+	local ok, done = pcall(wn.Register, Host.WHATS_NEW_KEY, Host.WhatsNewSpec(fresh))
+	Host.whatsNewRegistered = ok and done == true
+	return Host.whatsNewRegistered
+end
+
+--- /bolw new: shows this release's notes again. False when GuildKeeper is not installed.
+function Host.OpenWhatsNew()
+	local wn = Host.WhatsNew()
+	if not wn or type(wn.Open) ~= "function" or not Host.whatsNewRegistered then return false end
+	local ok, n = pcall(wn.Open, Host.WHATS_NEW_KEY)
+	return ok and type(n) == "number" and n > 0
+end

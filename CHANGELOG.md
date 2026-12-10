@@ -12,6 +12,11 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Added
 
+- **What's new after an update** (2026-12-09, 0.3.0): with GuildKeeper installed, BoL Whispers registers its notes
+  for this release with GuildKeeper's "what's new" window (the same "New in BoL Whispers 0.3.0" window every
+  GuildKeeper addon shows), once per account, never in combat, never on a first install; `/bolw new` (or
+  `/gk new whispers`) shows it again. Five languages. Without GuildKeeper nothing is registered or shown, and
+  `/bolw new` says the window comes with GuildKeeper. The version and the lines are the release's (Host.lua).
 - **Shift-click a name** (2026-12-02): in the list, over the thread and at the start of their lines, shift-click puts
   the name in the chat you are typing (this window's reply box when you are typing there, else the game's open chat
   box; with none open, a line says to open one). A plain click does what it did. Not for a Battle.net friend, whose

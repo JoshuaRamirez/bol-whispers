@@ -1763,7 +1763,7 @@ end
 -- Slash commands and the key bindings
 -- ---------------------------------------------------------------------------
 
---- /bolw [reply | settings | help]. A key added into the game's list, never the list itself assigned
+--- /bolw [reply | next | settings | new | help | diag]. A key added into the game's list, never the list itself assigned
 --- (AddonDevelopment.md §1y). /bw is BigWigs' and is left alone.
 function UI.Slash(msg)
 	local word = type(msg) == "string" and msg:lower():match("^%s*(%S*)") or ""
@@ -1773,6 +1773,8 @@ function UI.Slash(msg)
 		UI.NextUnread()
 	elseif word == "settings" or word == "options" or word == "config" then
 		if NS.Settings then NS.Settings.Open() end
+	elseif word == "new" then
+		if not NS.Host.OpenWhatsNew() then NS.Print(L["WN_NO_CORE"]) end
 	elseif word == "help" or word == "?" then
 		NS.Print(L["HELP"])
 	elseif word == "diag" then
