@@ -24,6 +24,11 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Changed
 
+- **Named GuildKeeper Whispers in game** (2026-12-10, 0.3.1): the .toc title, whisper window header, settings page,
+  key bindings header and what's new registration now read `GuildKeeper Whispers` across all five languages so every
+  guild addon appears under the GuildKeeper name, while the folder name, saved variables and `/bolw` commands stay
+  unchanged.
+
 - **Listed under GuildKeeper** (2026-12-06, 0.2.2): the .toc says `## Group: GuildKeeper`, so the game's AddOns list
   shows BoL Whispers under GuildKeeper with the guild's other addons. Without GuildKeeper the list shows it on its own
   (the client puts an addon whose group is missing at the top level); it still loads alone either way.

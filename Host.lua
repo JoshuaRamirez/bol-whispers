@@ -254,7 +254,7 @@ end
 -- RELEASE): a new version is what makes the window show again, so both change with every release.
 
 Host.WHATS_NEW_KEY = "BoL_Whispers"
-Host.WHATS_NEW_VERSION = "0.3.0"
+Host.WHATS_NEW_VERSION = "0.3.1"
 
 --- The notes for this release, in the client's language: `**word**` is drawn in gold.
 function Host.WhatsNewSpec(fresh)

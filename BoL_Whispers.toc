@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: BoL Whispers
+## Title: GuildKeeper Whispers
 ## Group: GuildKeeper
 ## Notes: Every whisper in one slim window, one conversation per person, with views: All, Guild, Recruiting replies, Friends, Others and Battle.net. World of Warcraft: Forever.
 ## Notes-deDE: Jedes Flüstern in einem schlanken Fenster, ein Gespräch pro Person, mit Ansichten: Alle, Gilde, Werbung, Freunde, Andere und Battle.net.
