@@ -110,6 +110,7 @@ local function conv(db, key)
 	if not c then
 		c = { kind = "char", lines = {}, unread = 0, last = 0 }
 		db.convs[key] = c
+		if BW.WantPresence then BW.WantPresence(key) end
 	end
 	return c
 end

@@ -143,9 +143,11 @@ end
 
 function on.GUILD_ROSTER_UPDATE()
 	if BW.OnRoster(BW.db) then
+		local swept = not BW.leadsSwept
 		sweepLeads(BW.db)
 		Presence.Track(BW.db, time(), BW.rosterMoved)
-		changed()
+		-- A roster that moved nothing the window shows does not redraw it (a redraw rebuilds the whole list)
+		if swept or BW.rosterDrawn then changed() end
 	end
 end
 on.PLAYER_GUILD_UPDATE = on.GUILD_ROSTER_UPDATE

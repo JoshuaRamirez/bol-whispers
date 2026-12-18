@@ -75,21 +75,45 @@ local function short(full)
 	return (full:gsub("%-.*$", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
+-- A roster read asks for the key and the display name of every member, and the same names come back at every update.
+-- The answers are kept by full name (the text the game gave, suffix and all), up to NAMES_MAX names; past that the
+-- memory is emptied and fills again. A name the game hides is never looked up here: a secret string may not be a key.
+local NAMES_MAX = 4096
+local nameKey, nameShown, nameCount = {}, {}, 0
+
+local function rememberName(full)
+	if nameCount >= NAMES_MAX then nameKey, nameShown, nameCount = {}, {}, 0 end
+	local s = short(full)
+	nameKey[full] = s ~= "" and s:lower() or false
+	nameShown[full] = s ~= "" and s or "?"
+	nameCount = nameCount + 1
+end
+
+--- How many names the memory holds (a test reads it to see that it stays bounded).
+function BW.NameCacheSize() return nameCount end
+
 --- The key for a character: the name without any "-Suffix", spaces squashed, lower case. Forever has no realms
 --- (§1g) and its names are "First" or "First Last" (§1f). GuildWhispers' key exactly, so its conversations keep
 --- theirs when they are imported.
 function BW.Key(full)
 	if type(full) ~= "string" or isSecret(full) then return nil end
-	local s = short(full)
-	if s == "" then return nil end
-	return s:lower()
+	local k = nameKey[full]
+	if k == nil then
+		rememberName(full)
+		k = nameKey[full]
+	end
+	return k or nil
 end
 
 --- The name as it reads: without the suffix.
 function BW.Display(full)
 	if type(full) ~= "string" or isSecret(full) then return "?" end
-	local s = short(full)
-	return s ~= "" and s or "?"
+	local d = nameShown[full]
+	if d == nil then
+		rememberName(full)
+		d = nameShown[full]
+	end
+	return d
 end
 
 --- The key for a Battle.net friend: the BattleTag, the one name that lasts across sessions (the real name the
@@ -329,15 +353,25 @@ end
 
 --- One person as a live source sees them; nil when the game hides whether they are online (a secret answer is no
 --- answer, and this source then says nothing about them). A hidden detail is left out.
-function P.Record(source, online, afk, dnd, zone, level, seen)
+--- `reuse` is the record this person had from the same source at the last read: when nothing but the time last seen
+--- differs it is given back (with that time brought up to date) rather than a new table, so a roster that has not
+--- changed makes no tables. Nothing else holds a record: the presence sources are its only owner.
+function P.Record(source, online, afk, dnd, zone, level, seen, reuse)
 	if isSecret(online) then return nil end
 	afk, dnd, level, seen = clear(afk), clear(dnd), clear(level), clear(seen)
-	return {
-		-- Truthy, not "== true": older clients answer 1 or nil.
-		source = source, online = online and true or false, afk = (online and afk) and true or nil,
-		dnd = (online and dnd) and true or nil, zone = plain(zone),
-		level = (type(level) == "number" and level > 0) and level or nil, seen = tonumber(seen),
-	}
+	-- Truthy, not "== true": older clients answer 1 or nil.
+	online = online and true or false
+	afk = (online and afk) and true or nil
+	dnd = (online and dnd) and true or nil
+	zone = plain(zone)
+	level = (type(level) == "number" and level > 0) and level or nil
+	seen = tonumber(seen)
+	if reuse and reuse.source == source and reuse.online == online and reuse.afk == afk and reuse.dnd == dnd
+		and reuse.zone == zone and reuse.level == level then
+		reuse.seen = seen
+		return reuse
+	end
+	return { source = source, online = online, afk = afk, dnd = dnd, zone = zone, level = level, seen = seen }
 end
 
 --- The live sources' answer for a person: "online", "offline" or nil, and the record the details come from.
@@ -361,26 +395,48 @@ local function sigOf(state, rec)
 	return state .. (rec.afk and "/afk" or "") .. (rec.dnd and "/dnd" or "") .. "/" .. (rec.zone or "")
 end
 
+--- Settles one person's state and signature from the sources as they stand now; true when what is drawn for them
+--- (state, away, zone) changed.
+local function look(k, now)
+	local state, rec = liveOf(k)
+	if state ~= P.live[k] then
+		P.live[k] = state
+		P.changedAt[k] = now
+	end
+	if state == "online" then P.lastOnline[k] = now end
+	local sig = sigOf(state, rec)
+	if sig ~= (P.sig[k] or "") then
+		P.sig[k] = sig
+		return true
+	end
+	return false
+end
+
+--- One person's record from a live source put in by itself (a conversation begun after the last read), as a read
+--- would have put it there. Returns whether what is drawn for them changed.
+function P.SetRecord(name, key, rec, now)
+	P.src[name][key] = rec
+	return look(key, now)
+end
+
 --- A live source read whole. Returns the keys whose answer or details changed (key -> true).
 function P.SetSource(name, recs, now)
 	local old = P.src[name] or {}
 	P.src[name] = recs
 	local moved = {}
-	local function look(k)
-		local state, rec = liveOf(k)
-		if state ~= P.live[k] then
-			P.live[k] = state
-			P.changedAt[k] = now
-		end
-		if state == "online" then P.lastOnline[k] = now end
-		local sig = sigOf(state, rec)
-		if sig ~= (P.sig[k] or "") then
-			P.sig[k] = sig
-			moved[k] = true
+	local function look1(k)
+		if look(k, now) then moved[k] = true end
+	end
+	for k, rec in pairs(old) do
+		if recs[k] ~= rec then
+			look1(k)
+		elseif P.live[k] == "online" then
+			-- the same record as at the last read: what the sources say of this person has not changed, so the state
+			-- and the signature stand, and only the time they were last known online moves on
+			P.lastOnline[k] = now
 		end
 	end
-	for k in pairs(old) do look(k) end
-	for k in pairs(recs) do if not old[k] then look(k) end end
+	for k in pairs(recs) do if not old[k] then look1(k) end end
 	return moved
 end
 
@@ -536,29 +592,83 @@ end
 BW.members = nil -- nil until a real roster has been read; then key -> { name, rank }
 BW.friends = {} -- character friends: key -> true
 
+--- BW.Key and BW.Display read off the name memory in one look (a hidden name has neither).
+local function keyAndShown(name)
+	if type(name) ~= "string" or isSecret(name) then return nil end
+	local key = nameKey[name]
+	if key == nil then
+		rememberName(name)
+		key = nameKey[name]
+	end
+	return key or nil, nameShown[name]
+end
+
+BW.rowOf = {} -- key -> the row it had at the last read (a row that has gone is checked before it is used)
+
+--- One roster row's presence record, as the roster read builds it (`reuse` is the record the person had before).
+local function rowRecord(i, online, status, zone, level, now, reuse)
+	if isSecret(online) then return nil end
+	local afk, dnd = awayOf(status)
+	return P.Record("guild", online, afk, dnd, zone, level, not online and rosterSeen(i, now) or nil, reuse)
+end
+
 --- Reads the roster through the client. nil when it is not a usable baseline: in a guild but no members listed
---- yet (the first roster at login can be empty). Second, who on it is online (Presence records by key).
-function BW.ReadRoster(now)
+--- yet (the first roster at login can be empty). Second, who on it is online (Presence records by key). `convs`
+--- (key -> conversation), when given, limits the presence records to the people the addon has a conversation with:
+--- nothing it shows or tracks is about anyone else, and a conversation begun later is given its record at once
+--- (`BW.WantPresence`). The members are always the whole roster.
+function BW.ReadRoster(now, convs)
 	now = now or time()
 	local inGuild = type(_G.IsInGuild) == "function" and clear(_G.IsInGuild())
 	if not inGuild then return {}, {} end
 	local count = type(_G.GetNumGuildMembers) == "function" and clear(_G.GetNumGuildMembers()) or 0
 	if type(count) ~= "number" or count == 0 then return nil end
-	local members, presence = {}, {}
+	local presence = {}
+	-- The read before last's table is emptied and filled again (the entries go, the room stays), so a read that
+	-- changed nothing makes no table of 900 entries; the read just past is `before`, kept whole for the comparison.
+	local members = BW.spareMembers
+	BW.spareMembers = nil
+	if members then
+		for k in pairs(members) do members[k] = nil end
+	else
+		members = {}
+	end
+	-- last read's members and records, handed back for a row that has not changed (no table is made for it)
+	local before, beforeRecs = BW.members, P.src.guild
+	local rowOf = BW.rowOf
 	for i = 1, count do
 		local name, rank, _, level, _, zone, _, _, online, status = _G.GetGuildRosterInfo(i)
-		local key = BW.Key(name)
+		local key, shown = keyAndShown(name)
 		if key then
 			rank = clear(rank)
-			members[key] = { name = BW.Display(name), rank = type(rank) == "string" and rank or "" }
+			rank = type(rank) == "string" and rank or ""
+			local had = before and before[key]
+			if had and had.name == shown and had.rank == rank then
+				members[key] = had
+			else
+				members[key] = { name = shown, rank = rank }
+			end
+			rowOf[key] = i
 			-- Whether they are online, hidden, leaves the roster silent about them rather than calling them offline.
-			if not isSecret(online) then
-				local afk, dnd = awayOf(status)
-				presence[key] = P.Record("guild", online, afk, dnd, zone, level, not online and rosterSeen(i, now) or nil)
+			if not convs or convs[key] then
+				presence[key] = rowRecord(i, online, status, zone, level, now, beforeRecs[key])
 			end
 		end
 	end
 	return members, presence
+end
+
+--- A conversation begun after the last roster read with a guild member: gives them the presence record a read
+--- would have, from the row they had at that read. Returns whether what is drawn for them changed.
+function BW.WantPresence(key, now)
+	if not BW.members or not BW.members[key] or P.src.guild[key] then return false end
+	local i = BW.rowOf[key]
+	if type(i) ~= "number" then return false end
+	local name, _, _, level, _, zone, _, _, online, status = _G.GetGuildRosterInfo(i)
+	if BW.Key(name) ~= key then return false end -- the roster has been reordered since; the next read gives it
+	local rec = rowRecord(i, online, status, zone, level, now or time(), nil)
+	if not rec then return false end
+	return P.SetRecord("guild", key, rec, now or time())
 end
 
 function BW.IsMember(key)
@@ -578,16 +688,30 @@ end
 --- in the Guild view after the person leaves (marked "not in the guild now"), as GuildWhispers kept them.
 function BW.OnRoster(db, now)
 	now = now or time()
-	local members, presence = BW.ReadRoster(now)
+	local members, presence = BW.ReadRoster(now, db.convs)
 	if not members then return false end
+	local before = BW.members
 	BW.members = members
+	BW.spareMembers = before
 	BW.rosterMoved = P.SetSource("guild", presence or {}, now)
+	-- Whether anything the window draws moved: the first roster, a conversation's person who joined, left, was
+	-- renamed or changed rank (a changed row is a new table, an unchanged one the old table), a conversation newly
+	-- marked as the guild's, or a conversation's person whose presence moved. Nothing else on a roster update shows.
+	local drawn = before == nil
 	for key, c in pairs(db.convs or {}) do
+		if before ~= nil and before[key] ~= members[key] then drawn = true end
 		if c.kind == "char" and members[key] then
+			if c.guild ~= true or c.lead ~= nil then drawn = true end
 			c.guild = true
 			c.lead = nil
 		end
 	end
+	if not drawn then
+		for key in pairs(BW.rosterMoved) do
+			if db.convs and db.convs[key] then drawn = true break end
+		end
+	end
+	BW.rosterDrawn = drawn
 	return true
 end
 
@@ -756,6 +880,7 @@ function BW.File(db, key, who, text, out, now)
 	if not c then
 		c = { kind = who.kind or "char", name = who.name or key, lines = {}, unread = 0, last = 0, first = now }
 		db.convs[key] = c
+		BW.WantPresence(key, now)
 	end
 	if type(who.name) == "string" and who.name ~= "" then c.name = who.name end
 	if type(who.addr) == "string" and who.addr ~= "" then c.addr = who.addr end

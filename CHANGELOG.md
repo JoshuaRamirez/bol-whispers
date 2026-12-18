@@ -24,6 +24,34 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Changed
 
+- **Lighter on a large guild, again** (2026-12-18, 0.3.4): each guild roster update still built a presence record for all
+  900 members, with the window closed or open, although the addon draws and tracks presence only for people it has a
+  conversation with. The record is now built only for them (a member is still known as a member for everybody), a
+  conversation begun after a read gets its record at once from the row that read saw, and the table of members is
+  emptied and filled again instead of made new. In a replay with 900 members, 30 updates cost 28.6 ms and 1,451 KB
+  before and 5.9 ms and 55 KB after with 20 conversations; 28.8 ms and 1,451 KB before, 7.7 ms and 122 KB after with
+  100 conversations; 29.0 ms before and 17 ms after with 400. One difference: for someone with no conversation the
+  addon no longer remembers that they were seen online earlier this session, so a conversation begun with them later
+  shows "last seen" from the roster's own time (whole hours) until they next change. A differential test over 2,400
+  updates with conversations coming and going holds everything the window shows to the 0.3.3 algorithm
+  (`Tests/roster-read-load.lua`).
+
+- **Lighter with the window open** (2026-12-18, 0.3.3): with the window open, each guild roster update rebuilt the
+  whole conversation list and drew it again whatever had changed. It now does so only when the first roster arrives,
+  or when a person with a conversation joined, left, was renamed, changed rank, was first marked as the guild's, or
+  moved in presence (online, offline, away, zone). In a replay with 900 members, 30 updates cost 36.7 ms and 5.8 MB
+  with 100 conversations, and 228 ms and 52 MB with 1,500, before; 28 ms and 2.1 MB, and 43 ms and 3.7 MB, after.
+  Ages and times in the rows that depend only on the clock are drawn at the next redraw (a whisper, a click, a change
+  of someone you talk to) rather than at every roster update. A differential test over 1,800 random updates checks that
+  what the window shows is never left stale by the skip (`Tests/roster-redraw-load.lua`).
+
+- **Lighter on a large guild** (2026-12-18, 0.3.2): each guild roster update read all members again, working out every
+  short name twice and making two tables for each member, with the window closed. Names are now remembered (up to 4,096),
+  and a member or presence record that has not changed is reused, as is the state worked out from it. In a replay with
+  900 members, 30 updates took 49 ms and made 11.2 MB of garbage before, and 25 ms and 1.5 MB after (one unchanged
+  update: 372 KB before, 48 KB after). Members, records, states, signatures and moved keys are exactly what 0.3.1
+  gave (`Tests/roster-read-load.lua`, a differential test over 2,400 random updates).
+
 - **Named GuildKeeper Whispers in game** (2026-12-10, 0.3.1): the .toc title, whisper window header, settings page,
   key bindings header and what's new registration now read `GuildKeeper Whispers` across all five languages so every
   guild addon appears under the GuildKeeper name, while the folder name, saved variables and `/bolw` commands stay
