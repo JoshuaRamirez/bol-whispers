@@ -179,10 +179,11 @@ end
 -- ---------------------------------------------------------------------------
 
 --- The items of a view that pass the filter, unsorted; how many held only his welcome or pitch; every view's unread;
---- and how many conversations in the active view are currently unanswered (last line from them).
+--- how many conversations in the active view are currently unanswered (last line from them); and how many of them
+--- hold something unread.
 function Views.Collect(db, view, field, text, joins)
 	local now = time()
-	local out, quiet, unread, unanswered = {}, 0, {}, 0
+	local out, quiet, unread, unanswered, unreadConvs = {}, 0, {}, 0, 0
 	for _, v in ipairs(BW.VIEWS) do unread[v] = 0 end
 	local work = BW.Diag.work
 	for key, c in pairs(db.convs or {}) do
@@ -194,6 +195,7 @@ function Views.Collect(db, view, field, text, joins)
 				local item = Views.Item(key, c, joins, views, now)
 				item.alerts = Views.Alerts(db, views)
 				if item.unanswered then unanswered = unanswered + 1 end
+				if (item.unread or 0) > 0 then unreadConvs = unreadConvs + 1 end
 				-- A Battle.net name the game draws cannot be read; the filter reads the saved name.
 				local probe = item
 				if item.drawn then probe = setmetatable({ name = item.sortName }, { __index = item }) end
@@ -203,13 +205,23 @@ function Views.Collect(db, view, field, text, joins)
 			quiet = quiet + 1
 		end
 	end
-	return out, quiet, unread, unanswered
+	return out, quiet, unread, unanswered, unreadConvs
 end
 
 local function filterUnanswered(items)
 	local out = {}
 	for _, item in ipairs(items) do
 		if item.unanswered then out[#out + 1] = item end
+	end
+	return out
+end
+
+--- The items with something unread, and the open conversation (`stickyKey`): reading it does not take it out of
+--- the list under his cursor; it leaves when he picks another or changes the list.
+local function filterUnread(items, stickyKey)
+	local out = {}
+	for _, item in ipairs(items) do
+		if (item.unread or 0) > 0 or (stickyKey ~= nil and item.key == stickyKey) then out[#out + 1] = item end
 	end
 	return out
 end
@@ -285,10 +297,13 @@ local function sortList(out, view, sort, sortDesc, unreadFirst, stickyKey)
 end
 
 --- The conversations in a view, filtered and sorted. `opts` = { view, sort, desc, field, text, unreadFirst,
---- stickyKey, unansweredOnly, presence }, all optional (all, newest line first, no filter). Returns the list, how
---- many held only his welcome or pitch, the unread count of every view, the active view's unanswered count, and how
---- many of the list before the presence filter are online, offline and unknown (the filter's counts: they follow
---- the view, the text and Unanswered, so each says what one click on it shows).
+--- stickyKey, unreadOnly, unansweredOnly, presence }, all optional (all, newest line first, no filter). Unread and
+--- Unanswered are filters (2026-12-19, his words: "these are supposed to be filters, not sorters"): each takes
+--- conversations out, both together apply both conditions, and neither changes the order. `unreadFirst` is the
+--- setting on the settings page, not a control of the list. Returns the list, how many held only his welcome or
+--- pitch, the unread count of every view, the active view's unanswered count, how many of the list before the
+--- presence filter are online, offline and unknown (the filter's counts: they follow the view, the text, Unread and
+--- Unanswered, so each says what one click on it shows), and how many conversations in the active view are unread.
 function Views.List(db, opts)
 	opts = opts or {}
 	local view = BW.VIEW[opts.view] and opts.view or "all"
@@ -299,12 +314,13 @@ function Views.List(db, opts)
 	local joins = wantJoinTimes(sort, field, opts.text) and Host.JoinTimes() or nil
 	local unreadFirst = opts.unreadFirst
 	if unreadFirst == nil then unreadFirst = db.settings and db.settings.unreadFirst == true end
-	local out, quiet, unread, unanswered = Views.Collect(db, view, field, opts.text, joins)
+	local out, quiet, unread, unanswered, unreadConvs = Views.Collect(db, view, field, opts.text, joins)
+	if opts.unreadOnly then out = filterUnread(out, opts.stickyKey) end
 	if opts.unansweredOnly then out = filterUnanswered(out) end
 	local counts = Views.PresenceCounts(out)
 	out = Views.FilterPresence(out, opts.presence)
 	sortList(out, view, sort, sortDesc, unreadFirst, opts.stickyKey)
-	return out, quiet, unread, unanswered, counts
+	return out, quiet, unread, unanswered, counts, unreadConvs
 end
 
 --- The next conversation in `list` after `key` with something unread, wrapping round; nil when none has.

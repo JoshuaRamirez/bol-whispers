@@ -42,7 +42,7 @@ BW.DAYS_CHOICES = { 7, 14, 30, 90, 365, 0 }
 function BW.ReadVersion()
 	local addons = _G.C_AddOns
 	local get = (type(addons) == "table" and addons.GetAddOnMetadata) or _G.GetAddOnMetadata
-	local v = type(get) == "function" and get("BoL_Whispers", "Version") or nil
+	local v = type(get) == "function" and get("GuildKeeper_Whispers", "Version") or nil
 	if type(v) ~= "string" or v == "" or v:find("@", 1, true) then return "dev" end
 	return v
 end

@@ -9,14 +9,19 @@
 ## Author: Blades of Law
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1849456
-## OptionalDeps: GuildKeeper, GuildWhispers, WIM
-## SavedVariables: BoLWhispersDB
+## Dependencies: GuildKeeper
+## OptionalDeps: BoL_Whispers, GuildWhispers, WIM
+## SavedVariables: GuildKeeperWhispersDB
 ## IconTexture: Interface\Icons\INV_Letter_15
 
-# BoL Whispers stands alone: no ## Dependencies. GuildKeeper, when installed, tells it who joined when, who
-# recruiting contacted and what the welcome and the recruiting whispers say (Host.lua), and carries its keeping rules
-# to guildmates (Sync.lua). GuildWhispers and WIM
-# load first so their saved data can be brought over (Import.lua). Bindings.xml loads by itself.
+# A member of the GuildKeeper family since 0.4.0 (2026-12-19): it needs GuildKeeper (## Dependencies), which loads
+# first and tells it who joined when, who recruiting contacted and what the welcome and the recruiting whispers say
+# (Host.lua), shows its news in the family's "what's new" window, and carries its keeping rules to guildmates
+# (Sync.lua). Its code is its own, in this folder; it switches no GuildKeeper feature on, so it carries no
+# ## X-GuildKeeper-Core. Until 0.4.0 the folder was BoL_Whispers and the saved table BoLWhispersDB: the BoL_Whispers
+# folder is now a stub that only loads that old file, and loads first so its conversations and settings are carried
+# here once (Import.lua). GuildWhispers and WIM load first so their saved data can be brought over (Import.lua).
+# Bindings.xml loads by itself; its binding names keep the BOLWHISPERS_ prefix so the keys people bound stay bound.
 Locales\Locales.lua
 Locales\enUS.lua
 Locales\deDE.lua

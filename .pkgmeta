@@ -1,7 +1,18 @@
-# BigWigs packager settings for the BoL Whispers CurseForge project (the version is the release tag's,
-# @project-version@ in the .toc, 0.1.0 the first). BoL Whispers stands alone: no required dependency; GuildKeeper,
-# BoL Core and BoL Recruiter are optional (its .toc's ## OptionalDeps), so none is listed here.
-package-as: BoL_Whispers
+# BigWigs packager settings for the GuildKeeper Whispers CurseForge project (Blades of Law Whispers; the version is the
+# release tag's, @project-version@ in the .toc). A member of the GuildKeeper family since 0.4.0: its .toc says
+# `## Dependencies: GuildKeeper`, and required-dependencies makes CurseForge (and its app) install GuildKeeper with it.
+# The entry is GuildKeeper's project slug on CurseForge.
+package-as: GuildKeeper_Whispers
+
+required-dependencies:
+  - blades-of-law-core
+
+# The folder was BoL_Whispers until 0.4.0. The stub of that name (this repository's BoL_Whispers/ subfolder) ships as a
+# second folder beside the addon: it only lets the game load SavedVariables/BoL_Whispers.lua, so every player's
+# conversations and settings are carried into GuildKeeper_Whispers. Without it an update would delete the old folder
+# and the old saved file would never be loaded again.
+move-folders:
+  GuildKeeper_Whispers/BoL_Whispers: BoL_Whispers
 
 ignore:
   - .github

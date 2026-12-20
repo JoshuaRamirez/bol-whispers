@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to BoL Whispers are recorded here.
+All notable changes to GuildKeeper Whispers (BoL Whispers until 0.4.0) are recorded here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version is the release tag's
 (`## Version: @project-version@`); 0.1.0 is the first CurseForge release, and builds before it are `0.1.0-build.N`.
@@ -24,6 +24,38 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Changed
 
+- **A member of the GuildKeeper family** (2026-12-19, 0.4.0; his words: "regarding BoL whispers, it should be part of
+  the guildkeeper family of addons"). What changed, and what did not:
+  - **The folder is `GuildKeeper_Whispers`** and the addon is GuildKeeper Whispers everywhere (the title and the
+    `## Group: GuildKeeper` line already said so). The saved table is `GuildKeeperWhispersDB`, in
+    `SavedVariables/GuildKeeper_Whispers.lua`.
+  - **GuildKeeper is required** (`## Dependencies: GuildKeeper`; the CurseForge project names Blades of Law Core as a
+    required dependency). Until now it stood alone with GuildKeeper optional. Someone who has no GuildKeeper, or has
+    it switched off, no longer gets the whisper window until GuildKeeper is installed and enabled; their
+    conversations wait untouched in the old file and are carried across then. It switches no GuildKeeper feature on
+    and holds its own code, so it carries no `## X-GuildKeeper-Core`.
+  - **Saved data is carried across once.** The game loads a saved file only for a folder of the file's name, so the
+    release ships a second folder, `BoL_Whispers`, now a stub that only declares `BoLWhispersDB` (its `Moved.lua`).
+    It loads first (`## OptionalDeps`), and `Import.FromOldFolder` copies every conversation, pitch, setting and
+    import mark into the new table, marks it (`db.carried`), and says in chat how many conversations and lines came
+    across. With a table of its own already, the old conversations are merged in line by line, the old folder's
+    settings are taken, and of the two keeping rules the one that keeps more stands, so the merge expires nothing. The old table is never written. Afterwards the stub's entry in the AddOns list can be switched off.
+  - **Unchanged**: `/bolw` and `/bolwhispers`; the three key bindings, whose names (`BOLWHISPERS_REPLY`,
+    `BOLWHISPERS_TOGGLE`, `BOLWHISPERS_NEXT`) are what the game saves a bound key under, so bound keys stay bound; the
+    `BoLWhispers` Lua global that GuildKeeper's whisper window and GuildWhispers read; the five languages.
+  - **Added**: `/gkw`, the family's spelling of the command.
+  - **The "what's new" key** is `GuildKeeper_Whispers` (it was `BoL_Whispers`), so GuildKeeper holds the seen version
+    under the new name; the 0.4.0 notes show once after the update either way, being a new version.
+  - **The Sync page** lists the keeping rules under "GuildKeeper Whispers" (the feature id `whispers.retention` is
+    the same, so guildmates on 0.3.x and 0.4.0 still share it).
+  - GuildWhispers 1.2.1 recognises the new folder; 1.2.0 does not and would not step aside.
+- **Unread and Unanswered are both filters** (2026-12-19, his words: "these are supposed to be filters, not
+  sorters"): the button over the list that read "Unread first" and re-ordered the list is now **Unread (N)**, and
+  shows only conversations with something unread; N is how many one click lists. With **Unanswered (N)** also on,
+  both conditions apply. Neither button changes the order, and neither is remembered after a reload. The
+  conversation you open stays listed while it is open, though opening it reads it; it leaves when you pick another.
+  An empty list says "No unread whispers." The order switch the button used to be is on the settings page: **Keep
+  unread conversations at the top of the list** (on by default, your saved choice kept). Five languages.
 - **Lighter on a large guild, again** (2026-12-18, 0.3.4): each guild roster update still built a presence record for all
   900 members, with the window closed or open, although the addon draws and tracks presence only for people it has a
   conversation with. The record is now built only for them (a member is still known as a member for everybody), a

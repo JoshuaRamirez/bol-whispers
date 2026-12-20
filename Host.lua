@@ -250,11 +250,11 @@ end
 -- ---------------------------------------------------------------------------
 -- GuildKeeper's "what's new" window (its Core/WhatsNew.lua, one window for every addon of the suite) shows these
 -- notes once per account after an update, never in combat, never on a first install. Without GuildKeeper nothing
--- is registered and nothing shows. The version and the lines are the release's (Forever/Publish/BoL_Whispers/
+-- is registered and nothing shows. The version and the lines are the release's (Forever/Publish/GuildKeeper_Whispers/
 -- RELEASE): a new version is what makes the window show again, so both change with every release.
 
-Host.WHATS_NEW_KEY = "BoL_Whispers"
-Host.WHATS_NEW_VERSION = "0.3.4"
+Host.WHATS_NEW_KEY = "GuildKeeper_Whispers"
+Host.WHATS_NEW_VERSION = "0.4.0"
 
 --- The notes for this release, in the client's language: `**word**` is drawn in gold.
 function Host.WhatsNewSpec(fresh)

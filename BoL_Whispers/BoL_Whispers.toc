@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: GuildKeeper Whispers: BoL Whispers (moved)
+## Group: GuildKeeper
+## Notes: BoL Whispers is now GuildKeeper Whispers, in its own folder. This stub only carries your old conversations and settings across to it, once, and can then be switched off.
+## Notes-deDE: BoL Whispers heißt jetzt GuildKeeper Whispers und liegt im eigenen Ordner. Dieser Platzhalter bringt nur deine alten Gespräche und Einstellungen einmal dorthin und kann danach ausgeschaltet werden.
+## Notes-frFR: BoL Whispers s'appelle désormais GuildKeeper Whispers, dans son propre dossier. Ce module ne fait que transmettre une fois vos anciennes conversations et vos réglages, puis peut être désactivé.
+## Notes-esES: BoL Whispers ahora es GuildKeeper Whispers, en su propia carpeta. Este módulo solo lleva tus conversaciones y opciones antiguas allí, una vez, y después se puede desactivar.
+## Notes-ruRU: BoL Whispers теперь называется GuildKeeper Whispers и лежит в своей папке. Эта заглушка лишь один раз переносит туда ваши старые разговоры и настройки, после чего её можно отключить.
+## Author: Blades of Law
+## Version: @project-version@
+## SavedVariables: BoLWhispersDB
+## IconTexture: Interface\Icons\INV_Letter_15
+
+# A stub since 0.4.0 (2026-12-19): BoL Whispers joined the GuildKeeper family as GuildKeeper_Whispers. This folder only
+# declares BoLWhispersDB so the game still loads SavedVariables/BoL_Whispers.lua, and GuildKeeper_Whispers (which lists
+# this folder in its ## OptionalDeps, so this loads first) copies it into its own GuildKeeperWhispersDB once. Nothing
+# here changes that table. It names no required addon: it must load even when GuildKeeper is missing, to say what
+# is needed.
+Moved.lua

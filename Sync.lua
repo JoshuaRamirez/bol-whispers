@@ -50,7 +50,7 @@ function Sync.Register()
 	local gk = rawget(_G, "GuildKeeper")
 	local api = type(gk) == "table" and gk.Sync or nil
 	if type(api) ~= "table" or type(api.RegisterSettings) ~= "function" then return false end
-	local ok, done = pcall(api.RegisterSettings, { id = Sync.FEATURE, addon = "BoL_Whispers",
+	local ok, done = pcall(api.RegisterSettings, { id = Sync.FEATURE, addon = "GuildKeeper Whispers",
 		title = "GuildKeeper Whispers: how long whispers are kept", group = "whispers", collect = Sync.Collect,
 		apply = Sync.Apply })
 	Sync.registered = ok and done == true

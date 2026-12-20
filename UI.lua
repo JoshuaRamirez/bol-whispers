@@ -171,13 +171,15 @@ local DOT = 12 -- the presence dot beside a name
 UI.offset = 0
 UI.selected = nil
 UI.stickyKey = nil
+UI.unreadOnly = false -- the Unread filter, this session only, as Unanswered is
+UI.unreadCount = 0
 UI.unansweredOnly = false
 UI.unansweredCount = 0
 UI.syncingSlider = false
 UI.combatHidden = false
 UI.undo = nil -- what Mark all read changed (key -> unread), until Undo or the list changes
 UI.drafts = {} -- key -> what he had typed to them and not sent, this session: a switch never carries it to another
-UI.navOrder = nil -- the list's order when Up / Down began, so Down then Up comes back though Unread first re-sorts
+UI.navOrder = nil -- the list's order when Up / Down began, so Down then Up comes back though the list re-sorts
 UI.presenceCounts = nil
 
 --- When a line was said, short: the time today, else month-day and time.
@@ -441,6 +443,7 @@ function UI.Options()
 		text = s.filter.text,
 		unreadFirst = s.unreadFirst,
 		stickyKey = UI.stickyKey,
+		unreadOnly = UI.unreadOnly,
 		unansweredOnly = UI.unansweredOnly,
 	}
 end
@@ -490,8 +493,15 @@ function UI.ToggleDir()
 	UI.PickDir(not BW.db.settings.sort.desc)
 end
 
-function UI.ToggleUnreadFirst()
-	BW.db.settings.unreadFirst = not BW.db.settings.unreadFirst
+--- The Unread button: a filter, only conversations with something unread (2026-12-19, his words: "these are
+--- supposed to be filters, not sorters"). The order setting it used to switch is on the settings page.
+function UI.ToggleUnread()
+	UI.unreadOnly = not UI.unreadOnly
+	changedView()
+end
+
+--- The settings page changed how the list is ordered: nothing stays pinned from the order it had.
+function UI.OrderChanged()
 	changedView()
 end
 
@@ -786,7 +796,7 @@ local function fitPicker(b, text, min)
 end
 
 local function buildBar(f)
-	-- Row 1: Sort controls + Unread first + Unanswered (N)
+	-- Row 1: Sort controls, then the two filters, Unread (N) and Unanswered (N)
 	local sortLabel = Style.Text(f, "LABEL", L["SORT_BY"], nil, "ARTWORK")
 	sortLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 14, BAR1_Y - 4)
 	local sort = BW.db.settings.sort
@@ -826,8 +836,8 @@ local function buildBar(f)
 	local unreadBtn = CreateFrame("Button", nil, f, "UIMenuButtonStretchTemplate")
 	unreadBtn:SetSize(96, 22)
 	unreadBtn:SetPoint("LEFT", dir, "RIGHT", 8, 0)
-	unreadBtn:SetScript("OnClick", function() UI.ToggleUnreadFirst() end)
-	tooltip(unreadBtn, L["UNREAD_FIRST_TIP"])
+	unreadBtn:SetScript("OnClick", function() UI.ToggleUnread() end)
+	tooltip(unreadBtn, L["UNREAD_ONLY_TIP"])
 
 	local unansweredBtn = CreateFrame("Button", nil, f, "UIMenuButtonStretchTemplate")
 	unansweredBtn:SetSize(96, 22)
@@ -911,12 +921,14 @@ function UI.PillText(want, counts)
 	return label .. " (" .. (counts[want] or 0) .. ")"
 end
 
-function UI.DrawBar(f, unansweredCount)
+function UI.DrawBar(f, unansweredCount, unreadCount)
 	local s = BW.db.settings
 	local n = unansweredCount ~= nil and unansweredCount or (UI.unansweredCount or 0)
+	local r = unreadCount ~= nil and unreadCount or (UI.unreadCount or 0)
 	fitPicker(f.sortPick, UI.FieldName(s.sort.field), 90)
 	f.dir.icon:SetTexture(s.sort.desc and UI.DIR_DOWN or UI.DIR_UP)
-	drawToggle(f.unreadBtn, L["UNREAD_FIRST"], s.unreadFirst == true, 80)
+	local rLabel = r > 0 and (L["UNREAD_ONLY"] .. " (" .. r .. ")") or L["UNREAD_ONLY"]
+	drawToggle(f.unreadBtn, rLabel, UI.unreadOnly == true, 80)
 	local uLabel = n > 0 and (L["UNANSWERED"] .. " (" .. n .. ")") or L["UNANSWERED"]
 	drawToggle(f.unansweredBtn, uLabel, UI.unansweredOnly == true, 80)
 	for _, want in ipairs(BW.PRESENCE_FILTERS) do
@@ -1314,8 +1326,9 @@ function UI.ShowKey(key)
 end
 
 --- Up (-1) or Down (+1) the list from the open conversation; the first (or last) when none is open. Steps through
---- the order the list had when the moving began: with Unread first on, a conversation read on the way drops down
---- the list, and Down then Up must still come back to it.
+--- the order the list had when the moving began: with "Keep unread conversations at the top" on, a conversation
+--- read on the way drops down the list, and Down then Up must still come back to it. Under the Unread filter a
+--- conversation read on the way leaves the list, and the step passes over it.
 function UI.Move(step)
 	local list = UI.list
 	if not (list and #list > 0) then return false end
@@ -1707,6 +1720,7 @@ local function emptyMessage(list, opts, counts)
 	local before = counts and counts.all or 0
 	if opts.presence == "online" and before > 0 then return L["NO_ONLINE"] end
 	if opts.presence == "offline" and before > 0 then return L["NO_OFFLINE"] end
+	if opts.unreadOnly then return L["NO_UNREAD"] end
 	if opts.unansweredOnly then return L["NO_UNANSWERED"] end
 	return L["EMPTY_" .. opts.view:upper()]
 end
@@ -1742,16 +1756,17 @@ function UI.Refresh()
 
 	local opts = UI.Options()
 	t0 = BW.Diag.Clock()
-	local list, quiet, unread, unanswered, counts = Views.List(db, opts)
+	local list, quiet, unread, unanswered, counts, unreadConvs = Views.List(db, opts)
 	BW.Diag.Done("listRebuild", t0)
 	UI.list = list
 	UI.presenceCounts = counts
 	UI.listSort, UI.listUnreadFirst, UI.listStickyKey = opts.sort, opts.unreadFirst, opts.stickyKey
 	UI.unansweredCount = unanswered or 0
+	UI.unreadCount = unreadConvs or 0
 	UI.offset = math.max(0, math.min(UI.offset, math.max(0, #list - ROWS)))
 	local now = time()
 	UI.DrawTabs(f, unread)
-	UI.DrawBar(f, UI.unansweredCount)
+	UI.DrawBar(f, UI.unansweredCount, UI.unreadCount)
 	UI.DrawRows()
 	f.empty:SetText(emptyMessage(list, opts, counts))
 	UI.DrawMarkAll(f, list)
@@ -1788,6 +1803,7 @@ end
 
 _G.SLASH_BOLWHISPERS1 = "/bolw"
 _G.SLASH_BOLWHISPERS2 = "/bolwhispers"
+_G.SLASH_BOLWHISPERS3 = "/gkw" -- the family's spelling (0.4.0); /bolw and /bolwhispers stay
 local slash = rawget(_G, "SlashCmdList")
 if type(slash) == "table" then slash.BOLWHISPERS = function(msg) UI.Slash(msg) end end
 

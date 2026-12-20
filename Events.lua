@@ -71,6 +71,8 @@ local function sayImports(report)
 	local gw = db.imported.GuildWhispers
 	if report.gw == "merged" and gw and gw.at == BW.loadAt then NS.Print(L["IMPORTED"]:format(gw.convs, gw.lines)) end
 	if report.wim == "merged" and (report.wimConvs or 0) > 0 then NS.Print(L["WIM_IMPORTED"]:format(report.wimConvs)) end
+	-- the load that carried the BoL_Whispers folder's saved data says so, and that the old entry can be switched off
+	if BW.carried then NS.Print(L["CARRIED"]:format(BW.carried.convs, BW.carried.lines)) end
 end
 
 local function besideChecks()
@@ -85,10 +87,13 @@ local on = {}
 BW.on = on
 
 function on.ADDON_LOADED(name)
-	if name ~= "BoL_Whispers" then return end
-	local firstInstall = type(_G.BoLWhispersDB) ~= "table"
-	BW.db = BW.LoadDB(_G.BoLWhispersDB)
-	_G.BoLWhispersDB = BW.db
+	if name ~= "GuildKeeper_Whispers" then return end
+	-- The BoL_Whispers folder (this addon's name until 0.4.0, now a stub in ## OptionalDeps) has loaded first when it
+	-- is installed, and its saved table is carried here once (Import.FromOldFolder).
+	local old = rawget(_G, NS.Import.OLD_SAVED)
+	local firstInstall = type(_G.GuildKeeperWhispersDB) ~= "table" and type(old) ~= "table"
+	BW.db, BW.carried = NS.Import.FromOldFolder(_G.GuildKeeperWhispersDB, old, time())
+	_G.GuildKeeperWhispersDB = BW.db
 	if BW.db.newer then return end
 	-- GuildKeeper's what's new window (Host.lua): a first install records this version without showing it.
 	NS.Host.RegisterWhatsNew(firstInstall)

@@ -257,6 +257,96 @@ function Import.FromWIM(db, archive, now)
 end
 
 -- ---------------------------------------------------------------------------
+-- The folder this addon had before: BoL_Whispers
+-- ---------------------------------------------------------------------------
+-- Until 0.4.0 (2026-12-19; the guild lead: "regarding BoL whispers, it should be part of the guildkeeper family of
+-- addons") this addon's folder was BoL_Whispers and its saved table BoLWhispersDB. The game keeps saved data in a
+-- file named after the folder (SavedVariables/BoL_Whispers.lua) and loads it only for an addon of that name that
+-- declares it, so a renamed folder starts with nothing unless the old one is still there to load its file. The
+-- BoL_Whispers folder is now a stub that only declares BoLWhispersDB (its Moved.lua), listed in this .toc's
+-- ## OptionalDeps so it loads first; what it loaded is carried here ONCE, as a copy. The old table is never
+-- written: switching the stub off, or taking it out, after the carry loses nothing, and the old file stays as it was.
+
+Import.OLD_FOLDER = "BoL_Whispers"
+Import.OLD_SAVED = "BoLWhispersDB"
+
+local function copy(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in pairs(v) do out[k] = copy(x) end
+	return out
+end
+
+--- Whether saved data is from a newer version of this addon than this one reads.
+local function newer(saved)
+	return (tonumber(saved.schema) or BW.SCHEMA) > BW.SCHEMA
+end
+
+--- The old folder's database `from` merged into this folder's own `db`: a conversation only the old one had comes
+--- over whole; one both have is merged line by line, the same line once; pitches and import marks this one lacks
+--- come over. The SETTINGS are the old folder's: it is the one the player lived in, and a table of this folder's that
+--- exists before the carry is days old at most (a character on which the old folder was switched off logged in
+--- first). Of the two keeping rules the one that keeps MORE stands, so the login's expiry that follows cannot remove
+--- a line because of the merge. The hidden-whisper count is the larger of the two: both may hold the same
+--- GuildWhispers import's count, and a sum would count it twice.
+local function keepsMore(a, b)
+	if a == 0 or b == 0 then return 0 end -- 0 keeps every line
+	return math.max(a, b)
+end
+
+local function mergeOld(db, from)
+	local mine = db.settings
+	db.settings = from.settings
+	db.settings.keepDays = keepsMore(mine.keepDays, from.settings.keepDays)
+	db.settings.keepGuild = mine.keepGuild or from.settings.keepGuild
+	for key, oc in pairs(from.convs) do
+		local c = db.convs[key]
+		if not c then
+			db.convs[key] = oc
+		else
+			Import.MergeInto(c, oc.lines, oc.unread)
+			if tonumber(oc.first) then c.first = math.min(c.first or oc.first, oc.first) end
+			c.guild = c.guild or oc.guild
+			if type(c.addr) ~= "string" and type(oc.addr) == "string" then c.addr = oc.addr end
+		end
+	end
+	for key, p in pairs(from.pitches) do
+		if db.pitches[key] == nil then db.pitches[key] = p end
+	end
+	for name, mark in pairs(from.imported) do
+		if db.imported[name] == nil then db.imported[name] = mark end
+	end
+	db.hidden = math.max(db.hidden, from.hidden)
+end
+
+--- This addon's database, with what the BoL_Whispers folder saved carried in the first time both are here.
+--- `saved` is this folder's own saved table (nil on its first load), `old` the BoL_Whispers folder's (nil when
+--- that folder is not loaded). With no table of its own, the copy of the old one IS the database: every
+--- conversation, pitch, setting and import mark as it was. With one of its own already (the new folder ran a while
+--- without the old one), the old data is merged in and the old settings taken (mergeOld). Done once (`db.carried`); nothing is carried into, or
+--- out of, a newer version's data.
+--- Returns the database and, on the load that carried, { from, at, convs, lines }.
+function Import.FromOldFolder(saved, old, now)
+	local mine = type(saved) == "table"
+	if type(old) ~= "table" or (mine and saved.carried ~= nil) then return BW.LoadDB(saved), nil end
+	if newer(old) then return BW.LoadDB(saved), nil end
+	if mine and newer(saved) then return BW.LoadDB(saved), nil end
+	local from = BW.LoadDB(copy(old))
+	local convs, lines = 0, 0
+	for _, c in pairs(from.convs) do
+		convs = convs + 1
+		lines = lines + #c.lines
+	end
+	local db = from
+	if mine then
+		db = BW.LoadDB(saved)
+		mergeOld(db, from)
+	end
+	db.carried = { from = Import.OLD_FOLDER, at = now, convs = convs, lines = lines }
+	return db, db.carried
+end
+
+-- ---------------------------------------------------------------------------
 -- The folders
 -- ---------------------------------------------------------------------------
 

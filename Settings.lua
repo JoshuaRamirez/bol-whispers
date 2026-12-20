@@ -15,6 +15,8 @@ Settings.CHECKS = {
 	{ "hideInCombat", "SET_HIDE_COMBAT", "SET_HIDE_COMBAT_TIP" },
 	{ "keepGuild", "SET_KEEP_GUILD", "SET_KEEP_GUILD_TIP" },
 	{ "focusReply", "SET_FOCUS_REPLY", "SET_FOCUS_REPLY_TIP" },
+	-- The list's order, not a filter: it was the "Unread first" button over the list until 2026-12-19.
+	{ "unreadFirst", "SET_UNREAD_FIRST", "SET_UNREAD_FIRST_TIP" },
 }
 
 --- How a days choice reads: "30 days", or "Always" for 0.
@@ -30,7 +32,11 @@ function Settings.Set(key, value)
 	s[key] = value
 	if key == "focusReply" then s.focusReplyChosen = true end
 	if key == "keepDays" or key == "keepGuild" then BW.Expire(BW.db, time()) end
-	if NS.UI and NS.UI.Refresh then NS.UI.Refresh() end
+	if key == "unreadFirst" and NS.UI and NS.UI.OrderChanged then
+		NS.UI.OrderChanged()
+	elseif NS.UI and NS.UI.Refresh then
+		NS.UI.Refresh()
+	end
 	Settings.Draw()
 	return true
 end
