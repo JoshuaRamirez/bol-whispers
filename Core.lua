@@ -35,6 +35,9 @@ BW.PITCH_MAX = 6000 -- ~1,400 pitches a day (AddonDevelopment.md §1z): three da
 BW.PENDING_MAX = 200
 BW.PITCH_DAYS = 3
 BW.TEXT_MAX = 255
+-- What a kept line may hold: the chat box limits what is SEEN to 255 bytes, and an item link's hidden part comes on
+-- top (Blizzard's ChatFrameEditBox: bytes 1280, visibleBytes 255).
+BW.STORE_MAX = 1280
 BW.DAY = 86400
 BW.DAYS_CHOICES = { 7, 14, 30, 90, 365, 0 }
 
@@ -296,10 +299,11 @@ function BW.Decode(line)
 	return { t = tonumber(t), out = dir == "o", text = text }
 end
 
---- Clips to the whisper limit at a UTF-8 boundary, so a stored line is never a broken character.
-function BW.Clip(text)
-	if #text <= BW.TEXT_MAX then return text end
-	local cut = BW.TEXT_MAX
+--- Clips to the whisper limit (or `max`) at a UTF-8 boundary, so a line is never a broken character.
+function BW.Clip(text, max)
+	max = max or BW.TEXT_MAX
+	if #text <= max then return text end
+	local cut = max
 	while cut > 0 do
 		local b = text:byte(cut + 1)
 		if not b or b < 0x80 or b >= 0xC0 then break end
@@ -753,6 +757,17 @@ local function groupRecord(unit)
 		level)
 end
 
+--- A unit's full name. On Forever UnitName returns the first name and the surname apart, and the first name alone is
+--- someone else's; nil when the game hides either.
+local function unitName(unit)
+	local first, surname = _G.UnitName(unit)
+	if isSecret(first) or isSecret(surname) or type(first) ~= "string" then return nil end
+	if type(surname) == "string" and surname ~= "" and not surname:find("-", 1, true) then
+		return first .. " " .. surname
+	end
+	return first
+end
+
 --- Who in the group or raid is connected: key -> Presence record (never the player).
 function BW.ReadGroup()
 	local out = {}
@@ -760,10 +775,10 @@ function BW.ReadGroup()
 	if type(n) ~= "number" or n == 0 or type(_G.UnitName) ~= "function" then return out end
 	local raid = type(_G.IsInRaid) == "function" and clear(_G.IsInRaid())
 	local prefix, count = raid and "raid" or "party", raid and n or n - 1
-	local me = BW.Key(_G.UnitName("player"))
+	local me = BW.Key(unitName("player"))
 	for i = 1, count do
 		local unit = prefix .. i
-		local key = BW.Key(_G.UnitName(unit)) -- nil for a hidden name
+		local key = BW.Key(unitName(unit)) -- nil for a hidden name
 		if key and key ~= me then out[key] = groupRecord(unit) end
 	end
 	return out
@@ -846,8 +861,9 @@ end
 -- ---------------------------------------------------------------------------
 
 --- Keeps CONVS_MAX conversations. What goes first: one holding only his welcome or pitch (no news), then the
---- quietest that is not the guild's, then the quietest. Every conversation counts, the guild's too.
-function BW.TrimConvs(db)
+--- quietest read one that is not the guild's, then the quietest. Every conversation counts, the guild's too. `keep`
+--- (a key) stays whatever it is: a new person's whisper used to be dropped as it arrived when all kept were the guild's.
+function BW.TrimConvs(db, keep)
 	local n = 0
 	for _ in pairs(db.convs) do n = n + 1 end
 	if n <= BW.CONVS_MAX then return end
@@ -856,7 +872,8 @@ function BW.TrimConvs(db)
 	local list = {}
 	for key, c in pairs(db.convs) do
 		local news = not views or views.HasNews(c, now)
-		list[#list + 1] = { key = key, last = c.last, rank = (not news and 0) or (BW.IsGuild(key, c) and 2) or 1 }
+		list[#list + 1] = { key = key, last = c.last, rank = (key == keep and 3) or (not news and 0)
+			or ((BW.IsGuild(key, c) or (c.unread or 0) > 0) and 2) or 1 }
 	end
 	table.sort(list, function(a, b)
 		if a.rank ~= b.rank then return a.rank > b.rank end
@@ -874,8 +891,9 @@ local function keepNewest(lines)
 	return kept
 end
 
---- Files one line. `who` = { kind, name, addr, tag }. `out` is his own words going out.
-function BW.File(db, key, who, text, out, now)
+--- Files one line. `who` = { kind, name, addr, tag }. `out` is his own words going out; `auto` an addon's, sent for
+--- him (GuildPolls' thank-you): that answers nothing.
+function BW.File(db, key, who, text, out, now, auto)
 	local c = db.convs[key]
 	if not c then
 		c = { kind = who.kind or "char", name = who.name or key, lines = {}, unread = 0, last = 0, first = now }
@@ -886,16 +904,19 @@ function BW.File(db, key, who, text, out, now)
 	if type(who.addr) == "string" and who.addr ~= "" then c.addr = who.addr end
 	if type(who.tag) == "string" and who.tag ~= "" then c.tag = who.tag end
 	local lines = c.lines
-	lines[#lines + 1] = BW.Encode(now, out, BW.Clip(text))
+	local before = lines[#lines] and BW.Decode(lines[#lines])
+	-- still waiting for his answer, though the last line is one of his own
+	c.waiting = (out and auto and (c.waiting or (before ~= nil and not before.out))) and true or nil
+	lines[#lines + 1] = BW.Encode(now, out, BW.Clip(text, BW.STORE_MAX))
 	c.lines = keepNewest(lines)
 	if now > c.last then c.last = now end
 	if out then
-		c.unread = 0 -- answering is reading
+		if not auto then c.unread = 0 end -- answering is reading
 	else
 		-- Counted even when this conversation is on screen: the redraw that follows (UI.Refresh) marks it read.
 		c.unread = c.unread + 1
 	end
-	trimConvs(db)
+	trimConvs(db, key)
 	return c
 end
 
@@ -906,7 +927,7 @@ function BW.KeepPitch(db, key, who, text, now)
 		p = { name = who.name, addr = who.addr, lines = {} }
 		db.pitches[key] = p
 	end
-	p.lines[#p.lines + 1] = BW.Encode(now, true, BW.Clip(text))
+	p.lines[#p.lines + 1] = BW.Encode(now, true, BW.Clip(text, BW.STORE_MAX))
 	while #p.lines > 3 do table.remove(p.lines, 1) end
 	p.last = now
 	BW.TrimPitches(db, now)
@@ -935,13 +956,23 @@ local function adoptPitch(db, key, c)
 	local merged = {}
 	for _, line in ipairs(p.lines or {}) do merged[#merged + 1] = line end
 	for _, line in ipairs(c.lines) do merged[#merged + 1] = line end
-	table.sort(merged, function(a, b)
-		local ra, rb = BW.Decode(a), BW.Decode(b)
-		return (ra and ra.t or 0) < (rb and rb.t or 0)
-	end)
+	-- lines of the same second keep their order
+	local order = {}
+	for i, line in ipairs(merged) do
+		local r = BW.Decode(line)
+		order[i] = { line = line, t = r and r.t or 0, i = i }
+	end
+	table.sort(order, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.i < b.i end)
+	for i, o in ipairs(order) do merged[i] = o.line end
 	c.lines = keepNewest(merged)
 	local firstLine = BW.Decode(c.lines[1])
 	if firstLine and firstLine.t < c.first then c.first = firstLine.t end
+end
+
+-- Whether a whisper going out is GuildPolls' automatic thank-you.
+local function isThanks(text)
+	local polls = rawget(_G, "GuildPolls")
+	return type(polls) == "table" and type(polls.WasThanks) == "function" and polls.WasThanks(text) == true
 end
 
 --- One character whisper, in or out. Returns "filed", "pitch", "hidden" or "ignored", and the conversation.
@@ -962,7 +993,7 @@ function BW.Hear(db, text, who, out, now, guid)
 		BW.KeepPitch(db, key, person, text, now)
 		return "pitch"
 	end
-	local c = BW.File(db, key, person, text, out, now)
+	local c = BW.File(db, key, person, text, out, now, out and isThanks(text))
 	if member then
 		c.guild = true
 		c.lead = nil

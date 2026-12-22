@@ -10,6 +10,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.1.0-build.1.md)) · Schema `1` · New addon: restart the game. · Suite: `207 passed, 0 failed`, static and bytecode gates clean, `630 simulator checks ok, 0 failed` in five languages, `58 of 58` mutants killed. Replaces GuildWhispers (install GuildWhispers
 1.2.0 with it) and WIM.
 
+### Fixed
+
+- **A new person's whisper was deleted as it arrived** when 1,500 guild conversations were already kept. A line just
+  received is never the one removed, and unread conversations are kept as long as the guild's.
+- **Whispers with several item links lost their end.** The stored text was cut at 255 bytes, counting the links' hidden
+  part. Up to 1,280 bytes are kept now.
+- **Imported WIM whispers of guild members older than 30 days were removed at login**, before the guild roster was
+  known. The clean-up now waits for the roster.
+- **Party and raid members with a surname were shown as not online**, or someone with the same first name was shown
+  online instead.
+- **GuildPolls' automatic thank-you marked a whisper as read and answered.** It stays unread and unanswered now.
+- **The name filter was case-sensitive for Russian and accented letters.**
+- **The last row of the settings page extended below the page** at 150% text size in Spanish, French and Russian.
+- Lines of the same second keep their order when a recruiting message is followed by a reply.
+
 ### Added
 
 - **What's new after an update** (2026-12-09, 0.3.0): with GuildKeeper installed, BoL Whispers registers its notes

@@ -114,9 +114,14 @@ function on.PLAYER_LOGIN()
 	end
 	local now = time()
 	BW.RequestRoster()
-	BW.OnRoster(db)
-	BW.Expire(db, now)
-	BW.TrimConvs(db)
+	-- With no roster read yet a guild member is not known for one, and their old whispers would be dropped: they wait
+	-- for the first roster.
+	local known = BW.OnRoster(db)
+	BW.expireDue = not known and type(_G.IsInGuild) == "function" and BW.Clear(_G.IsInGuild()) and true or false
+	if not BW.expireDue then
+		BW.Expire(db, now)
+		BW.TrimConvs(db)
+	end
 	local friendsOnline
 	BW.friends, friendsOnline = BW.ReadFriends()
 	Presence.SetSource("friend", friendsOnline, now)
@@ -148,6 +153,11 @@ end
 
 function on.GUILD_ROSTER_UPDATE()
 	if BW.OnRoster(BW.db) then
+		if BW.expireDue then
+			BW.expireDue = false
+			BW.Expire(BW.db, time())
+			BW.TrimConvs(BW.db)
+		end
 		local swept = not BW.leadsSwept
 		sweepLeads(BW.db)
 		Presence.Track(BW.db, time(), BW.rosterMoved)

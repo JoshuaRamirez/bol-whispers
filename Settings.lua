@@ -75,7 +75,7 @@ function Settings.Build()
 	for i, def in ipairs(Settings.CHECKS) do
 		local cb = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
 		cb:SetSize(24, 24)
-		cb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", i == 1 and -2 or 0, i == 1 and -14 or -checkGap)
+		cb:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", i == 1 and -2 or 0, i == 1 and -10 or -checkGap)
 		cb.key = def[1]
 		local label = Style.Text(p, "LABEL", L[def[2]], nil, "ARTWORK")
 		label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
@@ -89,7 +89,7 @@ function Settings.Build()
 	end
 
 	local daysLabel = Style.Text(p, "LABEL", L["SET_KEEP_DAYS"], nil, "ARTWORK")
-	daysLabel:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 4, -16)
+	daysLabel:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 4, -12)
 	local days = CreateFrame("Button", nil, p, "UIMenuButtonStretchTemplate")
 	days:SetSize(110, 22)
 	days:SetPoint("LEFT", daysLabel, "RIGHT", 10, 0)

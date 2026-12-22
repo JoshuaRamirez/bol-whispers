@@ -114,9 +114,26 @@ end
 -- One row
 -- ---------------------------------------------------------------------------
 
+--- Lower case for the letters the five languages use (as GuildPolls' GP.Lower): Lua's lower() changes only A-Z.
+function Views.Lower(s)
+	s = s:lower()
+	s = s:gsub("\208([\144-\175])", function(c)
+		local b = c:byte()
+		if b < 160 then return "\208" .. string.char(b + 32) end
+		return "\209" .. string.char(b - 32)
+	end)
+	s = s:gsub("\208\129", "\209\145")
+	s = s:gsub("\195([\128-\158])", function(c)
+		local b = c:byte()
+		if b == 151 then return "\195" .. c end
+		return "\195" .. string.char(b + 32)
+	end)
+	return s
+end
+
 --- One item's value for a field: a time, the name in lower case, or nil when it has none.
 function Views.Value(item, field)
-	if field == "name" then return (item.name or item.key):lower() end
+	if field == "name" then return Views.Lower(item.name or item.key) end
 	if field == "them" then return item.lastIn end
 	if field == "me" then return item.lastOut end
 	if field == "first" then return item.first end
@@ -132,7 +149,8 @@ end
 --- Whether an item passes the filter. Names: contains, any case. Times: the typed text is found in TimeText. An
 --- item with no value for the field passes no filter but the empty one.
 function Views.Matches(item, field, text)
-	text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", ""):lower() or ""
+	text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
+	text = Views.Lower(text)
 	if text == "" then return true end
 	local v = Views.Value(item, field)
 	if v == nil then return false end
@@ -169,7 +187,7 @@ function Views.Item(key, c, joins, views, now)
 		presence = Views.Presence(key, c, now),
 		key = key, kind = c.kind, name = name, drawn = drawn, sortName = c.name, rank = m and m.rank or nil,
 		member = m ~= nil, guild = views.guild == true, views = views, unread = c.unread, last = c.last,
-		lastLine = s.lastLine, unanswered = s.unanswered, first = c.first, lastIn = s.lastIn, lastOut = s.lastOut,
+		lastLine = s.lastLine, unanswered = s.unanswered or c.waiting == true, first = c.first, lastIn = s.lastIn, lastOut = s.lastOut,
 		joined = joins and joins[key] or nil, tag = c.tag,
 	}
 end

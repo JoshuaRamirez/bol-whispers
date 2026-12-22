@@ -218,8 +218,16 @@ local function takeWim(db, who, s)
 	for _, m in ipairs(list) do if not m.out then wrote = true break end end
 	if not wrote then return nil end
 	local lines = {}
-	for _, m in ipairs(list) do lines[#lines + 1] = BW.Encode(m.t, m.out, BW.Clip(m.text)) end
 	local c = conv(db, key)
+	for _, m in ipairs(list) do
+		local line = BW.Encode(m.t, m.out, BW.Clip(m.text, BW.STORE_MAX))
+		lines[#lines + 1] = line
+		-- a long line brought over before 22 Dec 2026 was cut at 255 bytes: made whole, not added beside it
+		if #m.text > BW.TEXT_MAX then
+			local cut = BW.Encode(m.t, m.out, BW.Clip(m.text))
+			for i, had in ipairs(c.lines) do if had == cut then c.lines[i] = line end end
+		end
+	end
 	c.kind = "char"
 	if type(c.name) ~= "string" then c.name = BW.Display(who) end
 	if type(c.addr) ~= "string" then c.addr = who end
