@@ -31,7 +31,8 @@ function Settings.Set(key, value)
 	if type(value) ~= type(BW.DEFAULTS[key]) then return false end
 	s[key] = value
 	if key == "focusReply" then s.focusReplyChosen = true end
-	if key == "keepDays" or key == "keepGuild" then BW.Expire(BW.db, time()) end
+	-- "Keep whispers for" and "Always keep guild whispers" remove nothing here: old lines go at the next login, as the
+	-- tip says, so a wrong pick can be put right before anything is lost.
 	if key == "unreadFirst" and NS.UI and NS.UI.OrderChanged then
 		NS.UI.OrderChanged()
 	elseif NS.UI and NS.UI.Refresh then

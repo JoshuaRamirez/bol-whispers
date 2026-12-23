@@ -1,11 +1,16 @@
-## 0.4.1: whispers that were lost or cut are kept
+## 0.5.0: links work in whispers, and unsent words return
+
+### New features
+
+- **Item, spell and quest links work as in the chat window.** Pointing at a link in a conversation shows its tooltip, a click opens it, and Shift-click puts it in the chat you are typing.
 
 ### Bug fixes
 
-- **A new person's whisper could be deleted as it arrived.** This happened when 1,500 conversations with guild members were already kept. A whisper that has just arrived is now never the one removed, and unread conversations are kept as long as the guild's.
-- **Whispers with several item links lost their end.** They are now kept whole.
-- **Old whispers of guild members, brought over from WIM, were removed at login.** The clean-up of old conversations now waits until the game has sent the guild roster.
-- **Group and raid members with a surname were not shown as online.** Someone else with the same first name could be shown online instead. Both are correct now.
-- **GuildPolls' automatic thank-you marked a whisper as read and answered.** The whisper now stays unread until you answer it. This needs the GuildPolls version that comes after 1.0.1.
-- **The name filter was case-sensitive for Russian and accented letters.** It now finds a name however it is typed.
-- **At 150% text size, the last row of the settings page extended below the page** in Spanish, French and Russian. It now fits.
+- **A whisper to somebody who had logged off was lost.** When the game answers that no such player is online, your words now return to the reply box, unless you have typed something else since.
+- **The unread number could be higher than the whispers that were left** after old ones had been removed at login.
+- **Battle.net whispers received right after login could be filed below a newer one,** and an older answer of yours could mark the newer whisper as read.
+- **Conversations removed for their age came back empty at login** while GuildWhispers was installed.
+- **Sorting by name put Russian and accented letters in the wrong order.**
+- **Choosing fewer days, or unticking "Always keep guild whispers", deleted old whispers at once.** They now go at the next login, so a wrong choice can be put right first.
+- **A whisper was marked read while the interface was hidden** (Alt+Z or a cinematic) when its conversation was open.
+- **The "Recruiting replies" tab disappeared once its replies were read** when GuildKeeper was not installed, and the list could stay on that view.

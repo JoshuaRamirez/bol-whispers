@@ -94,11 +94,23 @@ function Views.Of(key, c)
 	return in_
 end
 
---- The views the tab bar offers: Recruiting replies only when recruiting is installed (or something is in it).
-function Views.Offered(counts)
+local function holdsLeads(db)
+	for key, c in pairs(db and db.convs or {}) do
+		if c.lead and Views.Of(key, c).leads then return true end
+	end
+	return false
+end
+
+--- Whether a view has a tab: Recruiting replies only when recruiting is installed or a kept conversation is in it.
+function Views.IsOffered(db, view)
+	return view ~= "leads" or Host.HasRecruiting() or holdsLeads(db)
+end
+
+--- The views the tab bar offers.
+function Views.Offered(db)
 	local out = {}
 	for _, v in ipairs(BW.VIEWS) do
-		if v ~= "leads" or Host.HasRecruiting() or (counts and (counts.leads or 0) > 0) then out[#out + 1] = v end
+		if Views.IsOffered(db, v) then out[#out + 1] = v end
 	end
 	return out
 end
@@ -278,7 +290,7 @@ end
 Views.UnreadTime = unreadTime
 
 local function sortValue(item, sort)
-	if sort == "name" then return (item.sortName or item.key):lower() end
+	if sort == "name" then return Views.Lower(item.sortName or item.key) end
 	return Views.Value(item, sort)
 end
 

@@ -179,6 +179,7 @@ UI.syncingSlider = false
 UI.combatHidden = false
 UI.undo = nil -- what Mark all read changed (key -> unread), until Undo or the list changes
 UI.drafts = {} -- key -> what he had typed to them and not sent, this session: a switch never carries it to another
+UI.sent = {} -- key -> { text, t }: the last words handed to the game for them, until it says they arrived
 UI.navOrder = nil -- the list's order when Up / Down began, so Down then Up comes back though the list re-sorts
 UI.presenceCounts = nil
 
@@ -393,6 +394,27 @@ end
 --- The link a thread line's name is wrapped in, so a shift-click on it can be heard.
 UI.NAME_LINK = "addon:BoLWhispers:name"
 
+-- The links in someone's words that have a tip of their own.
+UI.TIP_LINKS = { item = true, spell = true, quest = true, enchant = true, achievement = true, currency = true }
+
+--- Whether `link` ("item:1234:0") is one the game's own tip can show.
+function UI.IsTipLink(link)
+	return type(link) == "string" and UI.TIP_LINKS[link:match("^(%a+):") or ""] == true
+end
+
+--- The tip of an item, spell or quest linked in the thread, at the cursor.
+function UI.LinkTip(owner, link)
+	local tip = _G.GameTooltip
+	if not (tip and type(tip.SetHyperlink) == "function") then return end
+	tip:SetOwner(owner, "ANCHOR_CURSOR")
+	if pcall(tip.SetHyperlink, tip, link) then tip:Show() else tip:Hide() end
+end
+
+--- A click on such a link does what it does in the chat window: opens it, or with Shift puts it in the chat.
+function UI.LinkClick(link, text, button)
+	if type(_G.SetItemRef) == "function" then pcall(_G.SetItemRef, link, text, button) end
+end
+
 --- The tip over a name: the name, and what shift-click does with it.
 function UI.NameTip(owner, key, anchor)
 	local name = UI.ChatName(key)
@@ -429,6 +451,7 @@ function UI.View()
 	local v = BW.db.settings.view
 	local inGuild = type(_G.IsInGuild) == "function" and BW.Clear(_G.IsInGuild())
 	if v == "guild" and not inGuild then return "all" end
+	if not Views.IsOffered(BW.db, v) then return "all" end -- its tab is not there to leave it by
 	return v
 end
 
@@ -721,7 +744,7 @@ end
 
 --- The tab labels with their unread counts, laid out left to right; the chosen one is lit.
 function UI.DrawTabs(f, unread)
-	local offered = Views.Offered(unread)
+	local offered = Views.Offered(BW.db)
 	local shown = {}
 	for _, v in ipairs(offered) do shown[v] = true end
 	local prev
@@ -1043,11 +1066,19 @@ local function buildThread(f, right, listH)
 	thread:SetFading(false)
 	thread:SetMaxLines(BW.LINES_MAX + 10)
 	thread:SetHyperlinksEnabled(true)
-	thread:SetScript("OnHyperlinkClick", function(_, link, _, button)
-		if link == UI.NAME_LINK then UI.NameClick(UI.selected, button) end
+	thread:SetScript("OnHyperlinkClick", function(_, link, text, button)
+		if link == UI.NAME_LINK then
+			UI.NameClick(UI.selected, button)
+		elseif UI.IsTipLink(link) then
+			UI.LinkClick(link, text, button)
+		end
 	end)
 	thread:SetScript("OnHyperlinkEnter", function(self, link)
-		if link == UI.NAME_LINK then UI.NameTip(self, UI.selected, "ANCHOR_CURSOR") end -- at the name, not the thread
+		if link == UI.NAME_LINK then
+			UI.NameTip(self, UI.selected, "ANCHOR_CURSOR") -- at the name, not the thread
+		elseif UI.IsTipLink(link) then
+			UI.LinkTip(self, link)
+		end
 	end)
 	thread:SetScript("OnHyperlinkLeave", hideTip)
 	thread:EnableMouseWheel(true)
@@ -1448,10 +1479,35 @@ function UI.Scroll(delta)
 	UI.ScrollTo(UI.offset - (delta or 0))
 end
 
+UI.GIVE_BACK = 10 -- seconds within which "No player named" is about the words just sent
+
+--- The game says the whisper reached `key`'s person: there is nothing to give back.
+function UI.Delivered(key) UI.sent[key] = nil end
+
+--- The game says nobody of that name is playing: the words just sent to them come back, into the reply box when they
+--- are the one open and it is empty, else as what is typed to them. Never over anything typed since.
+function UI.GiveBack(key, now)
+	local sent = UI.sent[key]
+	UI.sent[key] = nil
+	if not (sent and UI.frame) or now - sent.t > UI.GIVE_BACK then return false end
+	if UI.selected == key then
+		local box = UI.frame.box
+		if (box:GetText() or "") ~= "" then return false end
+		box:SetText(sent.text)
+	elseif UI.drafts[key] then
+		return false
+	else
+		UI.drafts[key] = sent.text
+	end
+	return true
+end
+
 function UI.SendTyped(box)
 	if not UI.selected then return end
-	local ok, why = BW.Send(BW.db, UI.selected, box:GetText())
+	local text = box:GetText()
+	local ok, why = BW.Send(BW.db, UI.selected, text)
 	if ok then
+		UI.sent[UI.selected] = { text = text, t = time() }
 		box:SetText("")
 		-- The cursor stays for the next line; Enter on an empty box or Escape gives the keys back.
 		if UI.CanKeepFocus() then return end
@@ -1743,7 +1799,9 @@ function UI.Refresh()
 	local db = BW.db
 	if not (db and UI.button) then return end
 	local f = UI.frame
-	if UI.selected and f:IsShown() then BW.MarkRead(db, UI.selected) end
+	-- Read only when it can be seen: with the interface hidden (Alt+Z, a cinematic) the window is still "shown". The
+	-- window's OnShow redraws it when the interface is back.
+	if UI.selected and f:IsVisible() then BW.MarkRead(db, UI.selected) end
 	local t0 = BW.Diag.Clock()
 	local alerting = Views.AlertTotal(db)
 	BW.Diag.Done("alertTotal", t0)

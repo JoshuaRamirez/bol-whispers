@@ -10,8 +10,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.1.0-build.1.md)) · Schema `1` · New addon: restart the game. · Suite: `207 passed, 0 failed`, static and bytecode gates clean, `630 simulator checks ok, 0 failed` in five languages, `58 of 58` mutants killed. Replaces GuildWhispers (install GuildWhispers
 1.2.0 with it) and WIM.
 
+### Added
+
+- **Item, spell and quest links in a whisper work as in the chat window:** the pointer shows the tooltip, a click opens
+  it, and Shift-click puts the link in the chat you are typing.
+
 ### Fixed
 
+- **A whisper to somebody who had logged off was lost.** When the game answers that no such player is online, your words
+  return to the reply box, unless you have typed something else since.
+- **The unread number could be higher than the whispers that were left** after old ones had been removed at login.
+- **Battle.net whispers received right after login** could be filed below a newer one, and an older answer of yours could
+  mark the newer whisper as read.
+- **Conversations removed for their age** came back empty at login while GuildWhispers was installed.
+- **Sorting by name** put Russian and accented letters in the wrong order when their case differed.
+- **Choosing fewer days, or unticking "Always keep guild whispers", deleted old whispers at once.** The tip says they go
+  at login, and now they do: a wrong choice can be put right before anything is removed.
+- **A whisper was marked read while the interface was hidden** (Alt+Z or a cinematic) when its conversation was open.
+- **The "Recruiting replies" tab disappeared once its replies were read** when GuildKeeper was not installed, and the list
+  could stay on that view without a tab to leave it by.
 - **A new person's whisper was deleted as it arrived** when 1,500 guild conversations were already kept. A line just
   received is never the one removed, and unread conversations are kept as long as the guild's.
 - **Whispers with several item links lost their end.** The stored text was cut at 255 bytes, counting the links' hidden

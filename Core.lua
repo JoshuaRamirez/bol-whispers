@@ -1060,6 +1060,17 @@ function BW.IsGuild(key, c)
 	return c.kind == "char" and (c.guild == true or BW.IsMember(key))
 end
 
+--- After lines went: no more unread than lines from them that are left. One marked unread by hand stays at one.
+local function capUnread(c)
+	if (c.unread or 0) == 0 then return end
+	local inbound = 0
+	for _, line in ipairs(c.lines) do
+		local r = BW.Decode(line)
+		if r and not r.out then inbound = inbound + 1 end
+	end
+	c.unread = math.min(c.unread, math.max(1, inbound))
+end
+
 --- Drops lines older than "Keep whispers for"; a conversation with no line left goes. A guild conversation with news
 --- is kept by count only while "Always keep guild whispers" is on; one holding only his welcome ages like any other.
 --- Returns lines dropped.
@@ -1078,8 +1089,9 @@ function BW.Expire(db, now)
 				end
 				if #kept == 0 then
 					db.convs[key] = nil
-				else
+				elseif #kept < #c.lines then
 					c.lines = kept
+					capUnread(c)
 				end
 			end
 		end

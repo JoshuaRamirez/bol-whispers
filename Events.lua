@@ -207,6 +207,7 @@ function on.CHAT_MSG_SYSTEM(msg)
 	local now = time()
 	Presence.Hint(key, online, source, now)
 	Presence.Track(BW.db, now, { [key] = true })
+	if source == "notfound" then NS.UI.GiveBack(key, now) end
 	-- A guild member came or went: the roster says so too, and is asked again (at most once a minute) so the dot does
 	-- not fall back to a stale roster when this notice ages out.
 	if source == "notice" and BW.IsMember(key) then BW.AskLists(now) end
@@ -224,6 +225,7 @@ local function heard(out, text, who, ...)
 		-- A whisper from them, or one to them the server delivered: they are online now. Only remembered for someone
 		-- with a conversation (a recruiting pitch alone is not one), so hints stay bounded by the conversations.
 		local key = BW.Key(who)
+		if out then NS.UI.Delivered(key) end
 		Presence.Hint(key, true, "whisper", time())
 		Presence.Track(BW.db, time(), { [key] = true })
 	end
@@ -236,6 +238,9 @@ function on.CHAT_MSG_WHISPER_INFORM(...) heard(true, ...) end
 --- A Battle.net whisper: text first, the friend's account id thirteenth.
 local function heardBn(out, text, ...)
 	local id = select(12, ...)
+	-- One that waited for the friends list goes in first: filed after this one, it would stand below it, and an older
+	-- answer of his would mark this one read.
+	if #BW.bnPending > 0 then BW.FlushBn(BW.db, bnFiled) end
 	local result, c = BW.HearBn(BW.db, text, id, out)
 	if result == "filed" then bnFiled(c, out) end
 	if result ~= "ignored" then changed() end
