@@ -20,7 +20,9 @@ BW.EVENTS = { "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPE
 	"BN_FRIEND_LIST_SIZE_CHANGED", "BN_CONNECTED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 	-- Presence (Core.lua): the group, the system notices, Battle.net friends coming and going. No /who, ever.
 	"GROUP_ROSTER_UPDATE", "UNIT_CONNECTION", "CHAT_MSG_SYSTEM", "BN_FRIEND_ACCOUNT_ONLINE",
-	"BN_FRIEND_ACCOUNT_OFFLINE" }
+	"BN_FRIEND_ACCOUNT_OFFLINE",
+	-- The client refusing a call of ours: a whisper it did not send.
+	"ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
 
 local function changed()
 	if NS.UI and NS.UI.Refresh then NS.UI.Refresh() end
@@ -213,6 +215,11 @@ function on.CHAT_MSG_SYSTEM(msg)
 	if source == "notice" and BW.IsMember(key) then BW.AskLists(now) end
 	changed()
 end
+
+function on.ADDON_ACTION_BLOCKED(addon)
+	if addon == "GuildKeeper_Whispers" and BW.sending then BW.sendRefused = true end
+end
+on.ADDON_ACTION_FORBIDDEN = on.ADDON_ACTION_BLOCKED
 
 function on.PLAYER_REGEN_DISABLED() NS.UI.OnCombat(true) end
 function on.PLAYER_REGEN_ENABLED() NS.UI.OnCombat(false) end

@@ -1164,10 +1164,24 @@ function BW.UndoMarkAll(db, before)
 	return n
 end
 
+--- What may go out: 255 bytes of words, as the chat box allows; an item link's hidden part comes on top.
+local function toSend(text)
+	return BW.Clip(text, text:find("|H", 1, true) and BW.STORE_MAX or BW.TEXT_MAX)
+end
+
+--- Hands one whisper to the client. False when the client refused it: a refused call raises no error, it fires
+--- ADDON_ACTION_BLOCKED or ADDON_ACTION_FORBIDDEN while it runs (Events.lua notes that in BW.sendRefused).
+local function handOver(send, ...)
+	BW.sending, BW.sendRefused = true, false
+	local ok = pcall(send, ...)
+	BW.sending = false
+	return ok and not BW.sendRefused
+end
+
 --- Sends a whisper to a conversation's person. Must run from a press or Enter (a hardware event). The line is
 --- filed when the server echoes it (CHAT_MSG_WHISPER_INFORM, CHAT_MSG_BN_WHISPER_INFORM), never here, so a
 --- whisper the server refused is never shown as said. Returns true when handed to the client, else false and
---- why ("empty", "gone", "offline").
+--- why ("empty", "gone", "offline", "refused").
 function BW.Send(db, key, text)
 	if type(text) ~= "string" then return false, "empty" end
 	text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -1177,13 +1191,13 @@ function BW.Send(db, key, text)
 	if c.kind == "bn" then
 		local friend = BW.BnByTag(c.tag)
 		if not friend or type(_G.BNSendWhisper) ~= "function" then return false, "offline" end
-		_G.BNSendWhisper(friend.id, BW.Clip(text))
+		if not handOver(_G.BNSendWhisper, friend.id, toSend(text)) then return false, "refused" end
 		return true
 	end
 	local target = c.addr or c.name
 	local info = _G.C_ChatInfo
 	local send = (type(info) == "table" and info.SendChatMessage) or _G.SendChatMessage
 	if type(send) ~= "function" then return false, "offline" end
-	send(BW.Clip(text), "WHISPER", nil, target)
+	if not handOver(send, toSend(text), "WHISPER", nil, target) then return false, "refused" end
 	return true
 end

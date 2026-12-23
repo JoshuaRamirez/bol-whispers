@@ -381,6 +381,27 @@ function UI.InsertName(key)
 	return false
 end
 
+--- An item, spell or quest shift-clicked anywhere in the game goes into the reply box while it has the keys, as it does
+--- into the game's own chat box. Runs after the game's own call: when that put the link in a chat box, that box has
+--- taken the keys and nothing more is done.
+function UI.TakeLink(link)
+	local box = UI.frame and UI.frame.box
+	if type(link) ~= "string" or BW.IsSecret(link) or not (box and box:IsShown() and box:HasFocus()) then return false end
+	box:Insert(link)
+	return true
+end
+
+--- Listens for those links (once).
+local function hearLinks()
+	local hook, util = _G.hooksecurefunc, _G.ChatFrameUtil
+	if type(hook) ~= "function" then return end
+	if type(util) == "table" and type(util.InsertLink) == "function" then
+		hook(util, "InsertLink", UI.TakeLink)
+	elseif type(_G.ChatEdit_InsertLink) == "function" then
+		hook("ChatEdit_InsertLink", UI.TakeLink)
+	end
+end
+
 --- A shift-click on a character's name: true when it was one (the name went in, a line said how, or the client has
 --- no chat call to put it in), so the caller does nothing else; false for any other click, which then does what it
 --- always did.
@@ -496,6 +517,7 @@ end
 
 UI.DIR_DOWN = "Interface\\Buttons\\Arrow-Down-Up"
 UI.DIR_UP = "Interface\\Buttons\\Arrow-Up-Up"
+UI.TO_END = "Interface\\ChatFrame\\UI-ChatIcon-ScrollEnd-Up"
 UI.DROP_ARROW = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
 
 --- Picks the sort field. The direction is generic: it is kept, never reset to the field's own default.
@@ -1082,10 +1104,40 @@ local function buildThread(f, right, listH)
 	end)
 	thread:SetScript("OnHyperlinkLeave", hideTip)
 	thread:EnableMouseWheel(true)
+	-- A line a notch; with Shift a page.
 	thread:SetScript("OnMouseWheel", function(self, delta)
-		if delta > 0 then self:ScrollUp() else self:ScrollDown() end
+		if UI.ShiftDown() then
+			if delta > 0 then self:PageUp() else self:PageDown() end
+		elseif delta > 0 then
+			self:ScrollUp()
+		else
+			self:ScrollDown()
+		end
+		UI.DrawToEnd(f)
 	end)
 	f.thread = thread
+
+	-- Back to the newest line, shown while he reads further up; blue when a line has come in below since.
+	local toEnd = CreateFrame("Button", nil, well)
+	toEnd:SetSize(24, 24)
+	toEnd:SetPoint("BOTTOMRIGHT", thread, "BOTTOMRIGHT", 2, -2)
+	toEnd:SetFrameLevel((thread:GetFrameLevel() or 1) + 5)
+	toEnd.glow = toEnd:CreateTexture(nil, "BACKGROUND")
+	toEnd.glow:SetAllPoints()
+	toEnd.glow:SetColorTexture(Style.TINTS.unread[1], Style.TINTS.unread[2], Style.TINTS.unread[3], 0.9)
+	toEnd.glow:Hide()
+	toEnd.icon = toEnd:CreateTexture(nil, "ARTWORK")
+	toEnd.icon:SetPoint("TOPLEFT", 3, -3)
+	toEnd.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+	toEnd.icon:SetTexture(UI.TO_END)
+	toEnd:SetScript("OnClick", function()
+		thread:ScrollToBottom()
+		hideTip()
+		UI.DrawToEnd(f)
+	end)
+	tooltip(toEnd, function() return toEnd.news and L["END_NEW_TIP"] or L["END_TIP"] end)
+	toEnd:Hide()
+	f.toEnd = toEnd
 
 	f.pick = Style.Text(well, "MUTED", "", nil, "ARTWORK")
 	f.pick:SetPoint("CENTER")
@@ -1104,7 +1156,13 @@ local function buildThread(f, right, listH)
 	box:SetHeight(22)
 	box:SetPoint("TOPLEFT", well, "BOTTOMLEFT", 8, -6)
 	box:SetPoint("RIGHT", send, "LEFT", -8, 0)
-	if box.SetMaxBytes then box:SetMaxBytes(BW.TEXT_MAX + 1) end
+	-- The game's own chat box: 255 bytes that are seen, and an item link's hidden part on top.
+	if box.SetMaxBytes and box.SetVisibleTextByteLimit then
+		box:SetMaxBytes(BW.STORE_MAX)
+		box:SetVisibleTextByteLimit(BW.TEXT_MAX)
+	elseif box.SetMaxBytes then
+		box:SetMaxBytes(BW.TEXT_MAX + 1)
+	end
 	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEnterPressed", function(self) UI.SendTyped(self) end)
 	-- Keys while typing: Up and Down move between conversations, Tab jumps to the next unread. Only while this box
@@ -1216,6 +1274,7 @@ end
 
 function UI.Build()
 	if UI.button or not BW.db or BW.db.newer then return end
+	hearLinks()
 	UI.button = buildButton()
 	UI.frame = buildWindow()
 	local inCombat = type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown()
@@ -1514,6 +1573,8 @@ function UI.SendTyped(box)
 	elseif why == "offline" then
 		local c = BW.db.convs[UI.selected]
 		NS.Print(L["OFFLINE"]:format(c and (c.tag or c.name) or "?"))
+	elseif why == "refused" then
+		NS.Print(L["REFUSED"]) -- the words stay in the box
 	end
 	box:ClearFocus()
 end
@@ -1725,6 +1786,32 @@ local function writeThread(thread, lines, marks, plain, now, linked)
 	for i = mi, nm do thread:AddMessage(UI.MarkLine(plain, marks[i], now)) end
 end
 
+--- How far up the thread is to stand after a redraw, in lines, and whether a line came in below: where he was
+--- reading, with what has come in since below it. At the newest line for another conversation, when he was there
+--- already, and after a line of his own.
+function UI.KeepPlace(thread, was, lines, marks)
+	local offset = thread:GetScrollOffset() or 0
+	if offset == 0 or type(was) ~= "table" then return 0, false end
+	local added, last = 0, BW.Decode(lines[#lines])
+	for i = #lines, 1, -1 do
+		if lines[i] == was.tail then break end
+		added = added + 1
+	end
+	if added > 0 and last and last.out then return 0, false end
+	local new = added
+	for _, m in ipairs(marks or {}) do if m.t > was.markT then added = added + 1 end end
+	return offset + added, new > 0
+end
+
+--- The button back to the newest line: there only while the thread stands further up.
+function UI.DrawToEnd(f, news)
+	local up = (f.thread:GetScrollOffset() or 0) > 0
+	local b = f.toEnd
+	b.news = up and (news or b.news) or false
+	if b.news then b.glow:Show() else b.glow:Hide() end
+	if up then b:Show() else b:Hide() end
+end
+
 local function drawThread(f, db, listed, now)
 	local key = UI.selected
 	local c = key and db.convs[key]
@@ -1735,6 +1822,7 @@ local function drawThread(f, db, listed, now)
 		local t0 = BW.Diag.Clock()
 		UI.threadDrawn = pick
 		f.thread:Clear()
+		UI.DrawToEnd(f)
 		f.head:SetText("")
 		f.headName:Hide()
 		f.pick:SetText(pick)
@@ -1757,12 +1845,16 @@ local function drawThread(f, db, listed, now)
 		plain = plain, day = date("%Y-%m-%d", now), marks = nm, markT = nm > 0 and marks[nm].t or 0 }
 	if drawnAlready(UI.threadDrawn, drawing) then return end
 	local t0 = BW.Diag.Clock()
+	local was = UI.threadDrawn
+	if type(was) == "table" and was.key ~= key then was, f.toEnd.news = nil, false end
+	local place, news = UI.KeepPlace(f.thread, was, lines, marks)
 	UI.threadDrawn = drawing
 	f.thread:Clear()
 	f.head:SetText(head)
 	UI.SizeHeadName(f, name, c.kind == "bn")
 	writeThread(f.thread, lines, marks, plain, now, UI.ChatName(key) ~= nil)
-	f.thread:ScrollToBottom()
+	if place > 0 then f.thread:SetScrollOffset(place) else f.thread:ScrollToBottom() end
+	UI.DrawToEnd(f, news)
 	f.pick:SetText("")
 	f.box:Show()
 	f.send:Show()

@@ -12,7 +12,8 @@
 -- BoL Whispers switched off is not lost either. Each is marked the guild's (GuildWhispers kept guild members only).
 -- The sort, filter and the two window places are taken once, the first time.
 --
--- WIM. WIM's archive (WIM3_HistoryArchive, one serialized string per conversation) is read once per archive update.
+-- WIM. WIM's archive (WIM3_HistoryArchive, one serialized string per conversation) is read once per archive update,
+-- and after the first time only the lines it gained since: see takeWim.
 -- A conversation where someone wrote is brought over; one holding only his own lines (his recruiting pitches, 5,683
 -- of 7,175 on 2026-11-27) is not. They are filed by the same rules as a new whisper: Guild for a member, Recruiting
 -- replies for a contact, Others otherwise, all read (WIM showed them). Each string is run with an empty environment,
@@ -68,6 +69,13 @@ local function newest(lines)
 	return kept
 end
 
+--- How many of `lines` are from them.
+local function fromThem(lines)
+	local n = 0
+	for _, line in ipairs(lines) do if not BW.Decode(line).out then n = n + 1 end end
+	return n
+end
+
 --- How many of `added` are from them after his last word in `lines`.
 local function newFromThem(lines, added)
 	local lastOut = 0
@@ -93,8 +101,8 @@ function Import.MergeInto(c, from, srcUnread)
 	c.lines = newest(stableByTime(merged))
 	srcUnread = tonumber(srcUnread) or 0
 	if fresh then
-		-- A conversation new here is exactly as unread as it was there.
-		c.unread = srcUnread
+		-- A conversation new here is as unread as it was there, of the lines that came over.
+		c.unread = math.min(srcUnread, fromThem(c.lines))
 	elseif srcUnread > 0 then
 		-- Lines new here from them, after his last word, that the source had not read either.
 		c.unread = (c.unread or 0) + math.min(newFromThem(c.lines, added), srcUnread)
@@ -211,25 +219,50 @@ function Import.ReadWimConvo(s)
 	return out
 end
 
---- One WIM conversation into this database, when someone wrote in it. Returns lines new, or nil when not taken.
-local function takeWim(db, who, s)
+Import.SAME_SECONDS = 2 -- WIM and this addon time one whisper apart by up to this
+
+--- Whether conversation `c` holds WIM's line `m`, heard here too while both addons ran.
+local function heardHere(c, m, text)
+	for i = #c.lines, 1, -1 do
+		local r = BW.Decode(c.lines[i])
+		if r and r.t < m.t - Import.SAME_SECONDS then return false end -- lines are in time order
+		if r and r.out == m.out and r.text == text and math.abs(r.t - m.t) <= Import.SAME_SECONDS then return true end
+	end
+	return false
+end
+
+--- A long line brought over before 22 Dec 2026 was cut at 255 bytes: made whole, not added beside it.
+local function mendCut(c, list)
+	for _, m in ipairs(list) do
+		if #m.text > BW.TEXT_MAX then
+			local cut = BW.Encode(m.t, m.out, BW.Clip(m.text))
+			for i, had in ipairs(c.lines) do
+				if had == cut then c.lines[i] = BW.Encode(m.t, m.out, BW.Clip(m.text, BW.STORE_MAX)) end
+			end
+		end
+	end
+end
+
+--- One WIM conversation into this database: one already here, or one where someone wrote. `since` = WIM's own mark
+--- at the last read (nil the first time): every line older than it was offered then. Taking those again brought back,
+--- at each login with WIM on, the conversations removed here since, and as many others, unread ones too, went to make
+--- room (23 Dec 2026: 130 of the guild lead's 1,500 a login). Returns lines new, or nil when nothing was taken.
+local function takeWim(db, who, s, since)
 	local key = BW.Key(who)
 	local list = key and Import.ReadWimConvo(s)
 	if not list then return nil end
-	local wrote = false
-	for _, m in ipairs(list) do if not m.out then wrote = true break end end
-	if not wrote then return nil end
-	local lines = {}
-	local c = conv(db, key)
+	local c = db.convs[key]
+	if c then mendCut(c, list) end
+	local lines, wrote = {}, c ~= nil
 	for _, m in ipairs(list) do
-		local line = BW.Encode(m.t, m.out, BW.Clip(m.text, BW.STORE_MAX))
-		lines[#lines + 1] = line
-		-- a long line brought over before 22 Dec 2026 was cut at 255 bytes: made whole, not added beside it
-		if #m.text > BW.TEXT_MAX then
-			local cut = BW.Encode(m.t, m.out, BW.Clip(m.text))
-			for i, had in ipairs(c.lines) do if had == cut then c.lines[i] = line end end
+		local text = BW.Clip(m.text, BW.STORE_MAX)
+		if not (since and m.t < since) and not (c and heardHere(c, m, text)) then
+			lines[#lines + 1] = BW.Encode(m.t, m.out, text)
+			wrote = wrote or not m.out
 		end
 	end
+	if #lines == 0 or not wrote then return nil end
+	c = c or conv(db, key)
 	c.kind = "char"
 	if type(c.name) ~= "string" then c.name = BW.Display(who) end
 	if type(c.addr) ~= "string" then c.addr = who end
@@ -243,7 +276,8 @@ local function takeWim(db, who, s)
 end
 
 --- Brings WIM's conversations where someone wrote, each character's archive once per WIM update. Returns "merged",
---- conversations brought, lines new; or "none".
+--- conversations that gained a line, lines new; or "none". The list is held to its size at login (Events.lua), once
+--- the guild's roster can say who is a member.
 function Import.FromWIM(db, archive, now)
 	if not db or db.newer then return "blocked" end
 	if type(archive) ~= "table" then return "none" end
@@ -254,15 +288,15 @@ function Import.FromWIM(db, archive, now)
 		for char, rec in pairs(type(chars) == "table" and chars or {}) do
 			local mark = tostring(realm) .. "/" .. tostring(char)
 			if type(rec) == "table" and type(rec.convos) == "table" and done[mark] ~= rec.updated then
+				local since = tonumber(done[mark])
 				for who, s in pairs(rec.convos) do
-					local n = takeWim(db, who, s)
-					if n then convs, added = convs + 1, added + n end
+					local n = takeWim(db, who, s, since)
+					if n and n > 0 then convs, added = convs + 1, added + n end
 				end
 				done[mark] = rec.updated or now
 			end
 		end
 	end
-	BW.TrimConvs(db)
 	return "merged", convs, added
 end
 

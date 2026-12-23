@@ -14,9 +14,20 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 - **Item, spell and quest links in a whisper work as in the chat window:** the pointer shows the tooltip, a click opens
   it, and Shift-click puts the link in the chat you are typing.
+- **An item, spell or quest can be shift-clicked into the reply box** while you type there, as into the game's chat box.
+- **A button back to the newest line** appears while you read further up in a conversation; it turns blue when a new
+  whisper has come in below. Shift and the mouse wheel move a page at a time.
 
 ### Fixed
 
+- **With WIM still switched on, every login brought back whispers that had been removed here,** and as many other
+  conversations, unread ones too, went to make room. Only what WIM has gained since the last login is taken now, and a
+  whisper both addons heard is kept once.
+- **"From WIM: … conversations" was said at every login,** with a number that counted conversations nothing was added to.
+- **Reading further up in a conversation, a new whisper threw you to its end.** The lines you are reading now stay put.
+- **A whisper the game refused to send was lost** (it refuses addons during a boss encounter, for example). Your words
+  stay in the reply box and a line in chat says so.
+- **A reply with an item link was cut** when the link's hidden part passed 255 bytes.
 - **With 1,500 conversations kept, the ones you had answered were removed first** and every unread one stayed, however old.
   An unread conversation is now kept before an answered one for a week; after that the quietest goes. On the guild
   lead's list, 1,122 unread replies had left room for 91 answered conversations.
