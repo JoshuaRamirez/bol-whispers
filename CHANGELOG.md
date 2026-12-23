@@ -17,6 +17,11 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Fixed
 
+- **With 1,500 conversations kept, the ones you had answered were removed first** and every unread one stayed, however old.
+  An unread conversation is now kept before an answered one for a week; after that the quietest goes. On the guild
+  lead's list, 1,122 unread replies had left room for 91 answered conversations.
+- **Each whisper from somebody new sorted the whole full list** to remove one conversation, and left 252 KB of garbage.
+  One pass finds it now (2 KB, nine times faster).
 - **A whisper to somebody who had logged off was lost.** When the game answers that no such player is online, your words
   return to the reply box, unless you have typed something else since.
 - **The unread number could be higher than the whispers that were left** after old ones had been removed at login.

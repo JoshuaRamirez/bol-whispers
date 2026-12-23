@@ -31,6 +31,7 @@ _G.BoLWhispers = BW
 BW.SCHEMA = 1
 BW.LINES_MAX = 100
 BW.CONVS_MAX = 1500
+BW.UNREAD_DAYS = 7 -- how long an unread conversation is kept before an answered one when the list is full
 BW.PITCH_MAX = 6000 -- ~1,400 pitches a day (AddonDevelopment.md §1z): three days' worth
 BW.PENDING_MAX = 200
 BW.PITCH_DAYS = 3
@@ -861,26 +862,43 @@ end
 -- ---------------------------------------------------------------------------
 
 --- Keeps CONVS_MAX conversations. What goes first: one holding only his welcome or pitch (no news), then the
---- quietest read one that is not the guild's, then the quietest. Every conversation counts, the guild's too. `keep`
---- (a key) stays whatever it is: a new person's whisper used to be dropped as it arrived when all kept were the guild's.
+--- quietest that is not the guild's, one unread for less than UNREAD_DAYS excepted, then the quietest. Unread used to
+--- protect for good: a recruiter's unanswered replies filled the list, and every conversation he had answered went
+--- within days (22 Dec 2026). Every conversation counts, the guild's too. `keep` (a key) stays whatever it is: a new
+--- person's whisper used to be dropped as it arrived when all kept were the guild's.
 function BW.TrimConvs(db, keep)
 	local n = 0
 	for _ in pairs(db.convs) do n = n + 1 end
 	if n <= BW.CONVS_MAX then return end
 	local now = time()
+	local fresh = now - BW.UNREAD_DAYS * BW.DAY
 	local views = NS.Views
-	local list = {}
-	for key, c in pairs(db.convs) do
-		local news = not views or views.HasNews(c, now)
-		list[#list + 1] = { key = key, last = c.last, rank = (key == keep and 3) or (not news and 0)
-			or ((BW.IsGuild(key, c) or (c.unread or 0) > 0) and 2) or 1 }
+	local function Rank(key, c)
+		if key == keep then return 3 end
+		if views and not views.HasNews(c, now) then return 0 end
+		return (BW.IsGuild(key, c) or ((c.unread or 0) > 0 and c.last >= fresh)) and 2 or 1
 	end
-	table.sort(list, function(a, b)
-		if a.rank ~= b.rank then return a.rank > b.rank end
-		if a.last ~= b.last then return a.last > b.last end
-		return a.key < b.key
-	end)
-	for i = BW.CONVS_MAX + 1, #list do db.convs[list[i].key] = nil end
+	--- Whether conversation a goes before b.
+	local function Before(rankA, lastA, keyA, rankB, lastB, keyB)
+		if rankA ~= rankB then return rankA < rankB end
+		if lastA ~= lastB then return lastA < lastB end
+		return keyA > keyB
+	end
+	-- One too many, as after every whisper from somebody new to a full list: one pass and no table (a sort of all
+	-- 1,500 left 252 KB of garbage a whisper).
+	if n == BW.CONVS_MAX + 1 then
+		local key, rank, last
+		for k, c in pairs(db.convs) do
+			local r = Rank(k, c)
+			if key == nil or Before(r, c.last, k, rank, last, key) then key, rank, last = k, r, c.last end
+		end
+		db.convs[key] = nil
+		return
+	end
+	local list = {}
+	for key, c in pairs(db.convs) do list[#list + 1] = { key = key, last = c.last, rank = Rank(key, c) } end
+	table.sort(list, function(a, b) return Before(a.rank, a.last, a.key, b.rank, b.last, b.key) end)
+	for i = 1, n - BW.CONVS_MAX do db.convs[list[i].key] = nil end
 end
 local trimConvs = BW.TrimConvs
 
