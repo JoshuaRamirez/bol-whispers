@@ -4,7 +4,7 @@
 -- cleanly across all five languages), nothing of WIM's look.
 --
 -- His rule: a mode he must turn on gets a visible control, never only a slash command. The button is always on
--- screen (drag it to move it); /bolw does the same as clicking it; the views are tabs; the settings have a button.
+-- the minimap (drag it around the edge; a right-click opens the settings); /bolw does the same as clicking it; the views are tabs; the settings have a button.
 --
 -- The guild lead, 2026-11-30: "in whispers i need a ux upgrade too many clicks of the same type. i also want a new
 -- feature for filtering by who is online or not and an indicator like a dot in the name list and something else in
@@ -179,7 +179,7 @@ UI.syncingSlider = false
 UI.combatHidden = false
 UI.undo = nil -- what Mark all read changed (key -> unread), until Undo or the list changes
 UI.drafts = {} -- key -> what he had typed to them and not sent, this session: a switch never carries it to another
-UI.sent = {} -- key -> { text, t }: the last words handed to the game for them, until it says they arrived
+UI.sent = {} -- key -> { { text, t }, ... }: the words handed to the game for them, oldest first, until it answers
 UI.navOrder = nil -- the list's order when Up / Down began, so Down then Up comes back though the list re-sorts
 UI.presenceCounts = nil
 
@@ -190,6 +190,7 @@ function UI.When(t, now)
 	return date("%m-%d %H:%M", t)
 end
 
+--- The minimap icon's tooltip line: "Whispers", or "Whispers (3)" in sky blue.
 function UI.ButtonText(unread)
 	if unread and unread > 0 then return Style.Hex("unread") .. L["BUTTON_NEW"]:format(unread) .. "|r" end
 	return L["BUTTON"]
@@ -296,8 +297,16 @@ local function fitText(button, text, min)
 end
 UI.FitText = fitText
 
-function UI.SetButtonText(text)
-	fitText(UI.button, text, 130)
+--- The number on the minimap icon: nothing at none, and no wider than three digits and a plus.
+function UI.CountText(unread)
+	if not unread or unread <= 0 then return "" end
+	return unread > 999 and "999+" or tostring(unread)
+end
+
+function UI.SetCount(unread)
+	UI.button.unread = unread
+	UI.button.count:SetText(UI.CountText(unread))
+	UI.button.plate:SetShown(unread > 0)
 end
 
 local function savePoint(f, slot)
@@ -572,24 +581,98 @@ end
 -- Building
 -- ---------------------------------------------------------------------------
 
+-- THE MINIMAP ICON (0.7.0; until then a wide "Whispers (119)" button floating over the world). The guild lead,
+-- 2026-12-23: "this should be a minimap icon". Drawn on the same measures as GuildKeeper's own (its UI/Minimap.lua):
+-- on Classic and Forever the hole of the 53x53 tracking ring is centred at (16, -15) from the button's top left.
+-- Its place is an angle around the minimap, not a point on the screen: the minimap moves and changes size.
+UI.ICON = "Interface\\Icons\\INV_Letter_15"
+
+--- Puts the icon at its angle on the minimap's edge.
+function UI.PlaceButton(angle)
+	local b, map = UI.button, _G.Minimap
+	if not (b and map) then return end
+	local w, h = map:GetWidth(), map:GetHeight()
+	local rx = (type(w) == "number" and w > 0) and w / 2 + 5 or 80
+	local ry = (type(h) == "number" and h > 0) and h / 2 + 5 or 80
+	local a = math.rad(angle)
+	b:ClearAllPoints()
+	b:SetPoint("CENTER", map, "CENTER", math.cos(a) * rx, math.sin(a) * ry)
+end
+
+--- While dragged: the icon follows the pointer around the edge. A minimap with no place on the screen (a loading
+--- screen) or a zero scale changes nothing, so no unusable angle is ever saved.
+local function dragStep()
+	local map = _G.Minimap
+	local mx, my = map:GetCenter()
+	local cx, cy = _G.GetCursorPosition()
+	local scale = map:GetEffectiveScale()
+	if not (mx and my and cx and cy and scale) or scale == 0 then return end
+	local angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+	if angle ~= angle then return end
+	BW.db.settings.minimapAngle = angle
+	UI.PlaceButton(angle)
+end
+
 local function buildButton()
-	local b = CreateFrame("Button", "BoLWhispersButton", _G.UIParent, "UIPanelButtonTemplate")
-	b:SetSize(130, 24)
+	local b = CreateFrame("Button", "BoLWhispersButton", _G.Minimap or _G.UIParent)
+	b:SetSize(31, 31)
 	b:SetFrameStrata("MEDIUM")
-	b:SetMovable(true)
-	b:SetClampedToScreen(true)
+	b:SetFrameLevel(8)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
-	b:SetScript("OnDragStart", function(self) self:StartMoving() end)
-	b:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePoint(self, "button") end)
-	b:SetScript("OnClick", function() UI.Toggle() end)
-	tooltip(b, function() return L["BUTTON_TIP"] end, L["TITLE"])
-	-- The alert: its own soft sky-blue pulse, unread's colour, over the button while something unread alerts (never Blizzard's action
-	-- button glow, which would carry this addon's taint into the action bars).
-	local glow = b:CreateTexture(nil, "OVERLAY")
-	glow:SetPoint("TOPLEFT", -3, 3)
-	glow:SetPoint("BOTTOMRIGHT", 3, -3)
-	glow:SetColorTexture(Style.TINTS.unread[1], Style.TINTS.unread[2], Style.TINTS.unread[3], 0.35)
+	-- The OnUpdate is there only during a drag: the game calls one for every frame it draws.
+	b:SetScript("OnDragStart", function(self)
+		hideTip()
+		self:SetScript("OnUpdate", dragStep)
+	end)
+	b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnClick", function(_, which)
+		if which == "RightButton" then
+			if NS.Settings then NS.Settings.Open() end
+		else
+			UI.Toggle()
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		local tip = _G.GameTooltip
+		if not tip then return end
+		tip:SetOwner(self, "ANCHOR_LEFT")
+		tip:AddLine(L["TITLE"], 1, 0.82, 0)
+		tip:AddLine(UI.ButtonText(self.unread), 1, 1, 1)
+		tip:AddLine(L["BUTTON_TIP"], 1, 1, 1, true)
+		tip:Show()
+	end)
+	b:SetScript("OnLeave", hideTip)
+
+	local back = b:CreateTexture(nil, "BACKGROUND")
+	back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	back:SetSize(25, 25)
+	back:SetPoint("CENTER", b, "TOPLEFT", 16, -15)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture(UI.ICON)
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- without the square border the game's icons have
+	icon:SetSize(21, 21)
+	icon:SetPoint("CENTER", b, "TOPLEFT", 16, -15)
+	local mask = type(b.CreateMaskTexture) == "function" and b:CreateMaskTexture()
+	if mask then
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(icon)
+		icon:AddMaskTexture(mask)
+	end
+	local ring = b:CreateTexture(nil, "OVERLAY")
+	ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	ring:SetSize(53, 53)
+	ring:SetPoint("TOPLEFT")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+
+	-- The alert: a soft pulse in unread's sky blue around the icon while something unread alerts (never Blizzard's
+	-- action button glow, which would carry this addon's taint into the action bars).
+	local glow = b:CreateTexture(nil, "OVERLAY", nil, 1)
+	glow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	glow:SetVertexColor(Style.TINTS.unread[1], Style.TINTS.unread[2], Style.TINTS.unread[3], 1)
 	glow:SetBlendMode("ADD")
+	glow:SetSize(37, 37)
+	glow:SetPoint("CENTER", b, "TOPLEFT", 16, -15)
 	glow:Hide()
 	local pulse = glow:CreateAnimationGroup()
 	pulse:SetLooping("BOUNCE")
@@ -598,7 +681,19 @@ local function buildButton()
 	fade:SetToAlpha(0.9)
 	fade:SetDuration(0.8)
 	b.glow, b.pulse = glow, pulse
-	restorePoint(b, "button", { "BOTTOMLEFT", "BOTTOMLEFT", 24, 240 })
+
+	-- The count over the ring's lower edge, on a dark plate so it reads over any map.
+	local count = Style.Text(b, "HINT", "", "unread", "OVERLAY")
+	count:SetDrawLayer("OVERLAY", 7)
+	count:SetJustifyH("CENTER")
+	count:SetPoint("CENTER", b, "TOPLEFT", 16, -27)
+	local plate = b:CreateTexture(nil, "OVERLAY", nil, 6)
+	plate:SetColorTexture(0, 0, 0, 0.75)
+	plate:SetPoint("TOPLEFT", count, "TOPLEFT", -2, 1)
+	plate:SetPoint("BOTTOMRIGHT", count, "BOTTOMRIGHT", 2, -1)
+	plate:Hide()
+	b.plate = plate
+	b.icon, b.count = icon, count
 	return b
 end
 
@@ -1276,6 +1371,7 @@ function UI.Build()
 	if UI.button or not BW.db or BW.db.newer then return end
 	hearLinks()
 	UI.button = buildButton()
+	UI.PlaceButton(BW.db.settings.minimapAngle)
 	UI.frame = buildWindow()
 	local inCombat = type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown()
 	if BW.db.settings.shown then
@@ -1301,8 +1397,8 @@ local function switchTo(key)
 	UI.selected = key
 end
 
---- He read or changed this one himself: Undo leaves it alone.
-local function forgetUndo(key)
+--- He read, changed or answered this one himself: Undo leaves it alone.
+function UI.ForgetUndo(key)
 	if UI.undo and key then UI.undo[key] = nil end
 end
 
@@ -1348,7 +1444,7 @@ function UI.Open(key)
 	end
 	setStickyFor(pick)
 	switchTo(pick)
-	forgetUndo(pick)
+	UI.ForgetUndo(pick)
 	if pick then BW.MarkRead(BW.db, pick) end
 	UI.offset = 0
 	UI.threadDrawn = nil -- opening shows the thread's newest lines, as it always has
@@ -1394,7 +1490,7 @@ function UI.Select(key, byHand)
 	if byHand then UI.navOrder = nil end
 	setStickyFor(key)
 	switchTo(key)
-	forgetUndo(key)
+	UI.ForgetUndo(key)
 	BW.MarkRead(BW.db, key)
 	UI.Refresh()
 	if byHand then UI.FocusReply() end
@@ -1488,7 +1584,7 @@ end
 function UI.MarkUnread(key)
 	if not (BW.db and key) then return false end
 	if not BW.MarkUnread(BW.db, key) then return false end
-	forgetUndo(key)
+	UI.ForgetUndo(key)
 	if UI.selected == key then switchTo(nil) end
 	if UI.stickyKey == key then UI.stickyKey = nil end
 	UI.Refresh()
@@ -1499,7 +1595,7 @@ function UI.MarkRead(key)
 	if not (BW.db and key) then return false end
 	local c = BW.db.convs[key]
 	if not c or (c.unread or 0) == 0 then return false end
-	forgetUndo(key)
+	UI.ForgetUndo(key)
 	BW.MarkRead(BW.db, key)
 	if UI.stickyKey == key then UI.stickyKey = nil end
 	UI.Refresh()
@@ -1540,24 +1636,42 @@ end
 
 UI.GIVE_BACK = 10 -- seconds within which "No player named" is about the words just sent
 
---- The game says the whisper reached `key`'s person: there is nothing to give back.
-function UI.Delivered(key) UI.sent[key] = nil end
+--- The words sent to `key`'s person that the game may still answer for, oldest first.
+local function waiting(key, now)
+	local list = UI.sent[key] or {}
+	while list[1] and now - list[1].t > UI.GIVE_BACK do table.remove(list, 1) end
+	UI.sent[key] = list[1] and list or nil
+	return list
+end
+
+--- The first of them, or the one with these words, is answered.
+local function answered(key, now, text)
+	local list, at = waiting(key, now), 1
+	for i = #list, 1, -1 do if list[i].text == text then at = i end end
+	local sent = table.remove(list, at)
+	if not list[1] then UI.sent[key] = nil end
+	return sent
+end
+
+--- The game says the whisper `text` reached `key`'s person: there is nothing of it to give back.
+function UI.Delivered(key, text) answered(key, time(), text) end
 
 --- The game says nobody of that name is playing: the words just sent to them come back, into the reply box when they
---- are the one open and it is empty, else as what is typed to them. Never over anything typed since.
+--- are the one open and it is empty, else as what is typed to them. Never over anything typed since. Of several sent
+--- at once each is answered for; the next goes behind the ones just given back, as far as one whisper holds them.
 function UI.GiveBack(key, now)
-	local sent = UI.sent[key]
-	UI.sent[key] = nil
-	if not (sent and UI.frame) or now - sent.t > UI.GIVE_BACK then return false end
-	if UI.selected == key then
-		local box = UI.frame.box
-		if (box:GetText() or "") ~= "" then return false end
-		box:SetText(sent.text)
-	elseif UI.drafts[key] then
-		return false
-	else
-		UI.drafts[key] = sent.text
+	local sent = answered(key, now)
+	if not (sent and UI.frame) then return false end
+	local open = UI.selected == key
+	local typed = (open and UI.frame.box:GetText() or UI.drafts[key]) or ""
+	local text = sent.text
+	if typed ~= "" then
+		if typed ~= UI.givenBack then return false end
+		text = typed .. " " .. text
+		if #text > BW.TEXT_MAX then return false end
 	end
+	UI.givenBack = text
+	if open then UI.frame.box:SetText(text) else UI.drafts[key] = text end
 	return true
 end
 
@@ -1566,7 +1680,9 @@ function UI.SendTyped(box)
 	local text = box:GetText()
 	local ok, why = BW.Send(BW.db, UI.selected, text)
 	if ok then
-		UI.sent[UI.selected] = { text = text, t = time() }
+		local list = waiting(UI.selected, time())
+		list[#list + 1] = { text = text:gsub("^%s+", ""):gsub("%s+$", ""), t = time() }
+		UI.sent[UI.selected] = list
 		box:SetText("")
 		-- The cursor stays for the next line; Enter on an empty box or Escape gives the keys back.
 		if UI.CanKeepFocus() then return end
@@ -1699,6 +1815,22 @@ local function syncSlider(f, n)
 	if maxOffset > 0 then slider:Show() else slider:Hide() end
 end
 
+--- After the rows were redrawn: an open tip of a row's dot or quick button says what the row shows now, or goes (the
+--- pointer has not moved, so the game says nothing and the tip named the person who was there before).
+local function renewTip(rows)
+	local tip = _G.GameTooltip
+	if not (tip and type(tip.IsOwned) == "function" and tip:IsShown()) then return end
+	for _, r in ipairs(rows) do
+		local owner = (tip:IsOwned(r.dot) and r.dot) or (tip:IsOwned(r.quick) and r.quick) or nil
+		if owner then
+			tip:Hide()
+			local enter = r:IsShown() and owner:IsShown() and owner:GetScript("OnEnter")
+			if enter then enter(owner) end
+			return
+		end
+	end
+end
+
 --- The ten rows, over the list the last redraw built, from UI.offset.
 function UI.DrawRows()
 	local f, list = UI.frame, UI.list or {}
@@ -1708,6 +1840,7 @@ function UI.DrawRows()
 		drawRow(f.rows[i], item, now, UI.listSort, UI.listUnreadFirst, UI.listStickyKey)
 		if item then painted = painted + 1 end
 	end
+	renewTip(f.rows)
 	local n = #list
 	if f.pos then
 		f.pos:SetText(n > 0 and L["POS"]:format(UI.offset + 1, math.min(UI.offset + ROWS, n), n) or "")
@@ -1897,7 +2030,7 @@ function UI.Refresh()
 	local t0 = BW.Diag.Clock()
 	local alerting = Views.AlertTotal(db)
 	BW.Diag.Done("alertTotal", t0)
-	UI.SetButtonText(UI.ButtonText(alerting))
+	UI.SetCount(alerting)
 	UI.SetGlow(alerting > 0)
 	if not f:IsShown() then
 		UI.list = nil

@@ -149,7 +149,7 @@ function BW.DefaultDesc(field) return field ~= "name" end
 --- The settings, each with its default. Neutral for anyone; the Guild view first, as his GuildWhispers was.
 BW.DEFAULTS = {
 	view = "guild",
-	sound = false, -- the game plays its own tell sound; the button's glow and count are the alert
+	sound = false, -- the game plays its own tell sound; the minimap icon's glow and count are the alert
 	flash = true, -- the game's icon flashes in the taskbar when the game is in the background
 	alertLeads = false, -- recruiting replies come by the thousand a week: no alert for them unless asked
 	hideInCombat = true,
@@ -160,6 +160,7 @@ BW.DEFAULTS = {
 	-- in the list produce the chat as normal today." On, it also puts the cursor in the reply box (never in combat).
 	focusReply = false,
 	presence = "all", -- the All | Online | Offline filter
+	minimapAngle = 226, -- where the minimap icon sits, in degrees: one icon's width from GuildKeeper's 200
 	shown = false,
 }
 
@@ -214,6 +215,7 @@ function BW.LoadDB(saved)
 		db.newer = true
 		return db
 	end
+	db.newer = nil -- saved by an older version that met this data: with the right version back, it is read again
 	db.schema = BW.SCHEMA
 	db.convs = type(db.convs) == "table" and db.convs or {}
 	db.pitches = type(db.pitches) == "table" and db.pitches or {}
@@ -951,17 +953,29 @@ function BW.KeepPitch(db, key, who, text, now)
 	BW.TrimPitches(db, now)
 end
 
+--- Runs after every pitch, so it makes no table while nothing or one is over (a list of the 1,800 he had on
+--- 23 Dec 2026, made and thrown away at each whisper, was a quarter of a megabyte).
 function BW.TrimPitches(db, now)
-	local list = {}
+	local cutoff, n = now - BW.PITCH_DAYS * BW.DAY, 0
+	local oldest, oldestLast
 	for key, p in pairs(db.pitches) do
 		local last = tonumber(p.last) or 0
-		if last < now - BW.PITCH_DAYS * BW.DAY or type(p.lines) ~= "table" then
+		if last < cutoff or type(p.lines) ~= "table" then
 			db.pitches[key] = nil
 		else
-			list[#list + 1] = { key = key, last = last }
+			n = n + 1
+			if not oldest or last < oldestLast or (last == oldestLast and key > oldest) then
+				oldest, oldestLast = key, last
+			end
 		end
 	end
-	if #list <= BW.PITCH_MAX then return end
+	if n <= BW.PITCH_MAX then return end
+	if n == BW.PITCH_MAX + 1 then
+		db.pitches[oldest] = nil
+		return
+	end
+	local list = {}
+	for key, p in pairs(db.pitches) do list[#list + 1] = { key = key, last = tonumber(p.last) or 0 } end
 	table.sort(list, function(a, b) if a.last ~= b.last then return a.last > b.last end return a.key < b.key end)
 	for i = BW.PITCH_MAX + 1, #list do db.pitches[list[i].key] = nil end
 end

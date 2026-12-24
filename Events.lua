@@ -182,7 +182,7 @@ local function bnFiled(c, out)
 	local key = BW.BnKey(c.tag)
 	Presence.Hint(key, true, "whisper", time())
 	Presence.Track(BW.db, time(), { [key] = true })
-	if not out then BW.Alert(key, c) end
+	if out then NS.UI.ForgetUndo(key) else BW.Alert(key, c) end
 end
 
 function on.BN_FRIEND_INFO_CHANGED()
@@ -232,7 +232,10 @@ local function heard(out, text, who, ...)
 		-- A whisper from them, or one to them the server delivered: they are online now. Only remembered for someone
 		-- with a conversation (a recruiting pitch alone is not one), so hints stay bounded by the conversations.
 		local key = BW.Key(who)
-		if out then NS.UI.Delivered(key) end
+		if out then
+			NS.UI.Delivered(key, text)
+			if not c.waiting then NS.UI.ForgetUndo(key) end -- answered, not an automatic thank-you
+		end
 		Presence.Hint(key, true, "whisper", time())
 		Presence.Track(BW.db, time(), { [key] = true })
 	end

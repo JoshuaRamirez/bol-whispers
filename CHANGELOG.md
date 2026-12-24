@@ -10,6 +10,11 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). T
 Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.1.0-build.1.md)) · Schema `1` · New addon: restart the game. · Suite: `207 passed, 0 failed`, static and bytecode gates clean, `630 simulator checks ok, 0 failed` in five languages, `58 of 58` mutants killed. Replaces GuildWhispers (install GuildWhispers
 1.2.0 with it) and WIM.
 
+### Changed
+
+- **The Whispers button is now an icon on the minimap:** an envelope with the number of unread whispers, which glows while
+  there are any. Click opens or closes the window, right-click opens the settings, and dragging moves it around the edge.
+
 ### Added
 
 - **Item, spell and quest links in a whisper work as in the chat window:** the pointer shows the tooltip, a click opens
@@ -20,6 +25,14 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Fixed
 
+- Every recruiting whisper made and threw away a list of all the recruiting whispers of the last three days. It no
+  longer does, so recruiting leaves the game less to clean up.
+- Undo after "Mark all read" made a conversation unread again that you had answered since.
+- After an older version had met newer saved data, going back to the newer version left the addon doing nothing.
+- Two whispers sent quickly to somebody who had just gone offline: only the second came back into the reply box. Now
+  both do, in order, as far as one whisper holds them.
+- **The tooltip of a presence dot follows its row.** After a turn of the mouse wheel it still named the person who had
+  been on that row.
 - **With WIM still switched on, every login brought back whispers that had been removed here,** and as many other
   conversations, unread ones too, went to make room. Only what WIM has gained since the last login is taken now, and a
   whisper both addons heard is kept once.

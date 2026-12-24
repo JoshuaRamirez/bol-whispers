@@ -14,8 +14,8 @@ without their look."
 
 ## Using it
 
-- **The button** "Whispers" sits on screen from login (bottom left the first time; drag it anywhere). With something
-  unread it reads **Whispers (3)** and glows. Click it to open or close the window; `/bolw` does the same, and so do `/bolwhispers` and `/gkw` (added in 0.4.0).
+- **The minimap icon**, an envelope, sits on the minimap's edge from login (drag it around the edge). With something
+  unread it carries the number and glows. Click it to open or close the window, right-click it for the settings; `/bolw` does the same, and so do `/bolwhispers` and `/gkw` (added in 0.4.0).
 - **The views**, tabs across the top, each with its unread count: **All**, **Guild** (the default), **Recruiting**
   (replies to recruiting whispers; shown when GuildKeeper has recruiting switched on), **Friends**, **Others**,
   **Battle.net**. The view chosen is remembered. Someone in no guild sees All in place of an empty Guild view.
@@ -116,7 +116,7 @@ without their look."
 | `Sync.lua` | the keeping rules (keepDays, keepGuild) through GuildKeeper's courier sync; conversations are never synced |
 | `Views.lua` | the six views, news, the list, the alert count |
 | `Import.lua` | the old BoL_Whispers folder's saved data carried over once; GuildWhispers and WIM brought over |
-| `UI.lua` | the button, the window, `/bolw`, the key bindings' names |
+| `UI.lua` | the minimap icon, the window, `/bolw`, the key bindings' names |
 | `Settings.lua` | the settings page |
 | `Events.lua` | the game's events |
 | `Bindings.xml` | Key Bindings > AddOns |

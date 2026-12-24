@@ -254,13 +254,13 @@ end
 -- RELEASE): a new version is what makes the window show again, so both change with every release.
 
 Host.WHATS_NEW_KEY = "GuildKeeper_Whispers"
-Host.WHATS_NEW_VERSION = "0.6.0"
+Host.WHATS_NEW_VERSION = "0.7.0"
 
 --- The notes for this release, in the client's language: `**word**` is drawn in gold.
 function Host.WhatsNewSpec(fresh)
 	local L = NS.L
 	return { name = L["TITLE"], version = Host.WHATS_NEW_VERSION, fresh = fresh == true, sections = {
-		{ heading = L["WN_H"], items = { L["WN_KEPT"], L["WN_AGAIN"] } },
+		{ heading = L["WN_H"], items = { L["WN_ICON"], L["WN_AGAIN"] } },
 	} }
 end
 
