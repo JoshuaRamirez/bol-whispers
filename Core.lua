@@ -498,6 +498,17 @@ function P.StateOf(key, now)
 	return state or "unknown"
 end
 
+--- When the next whisper or notice ages out (the first second Resolve no longer believes it); nil with none held.
+--- No game event says so, and the icon's number has to follow it.
+function P.NextExpiry(now)
+	local at
+	for _, h in pairs(P.hints) do
+		local ends = h.t + (h.online and P.ONLINE_HINT or P.OFFLINE_HINT) + 1
+		if ends > now and (not at or ends < at) then at = ends end
+	end
+	return at
+end
+
 --- Notes who went from online to offline or back since the last look, as lines for their thread (this session
 --- only, never saved). Only a move between two known states counts: someone first read at login, or whose whisper
 --- has aged into "unknown", did not come or go; and none in the first minute after login, while the lists settle.
@@ -980,13 +991,29 @@ function BW.TrimPitches(db, now)
 	for i = BW.PITCH_MAX + 1, #list do db.pitches[list[i].key] = nil end
 end
 
---- The person wrote back: their pitch lines go into the conversation, in time order, before their words.
-local function adoptPitch(db, key, c)
+BW.SAME_SECONDS = 2 -- WIM and this addon time one whisper apart by up to this
+
+--- Whether conversation `c` holds a line said at `t`, heard by the other addon too while both ran.
+function BW.Holds(c, t, out, text)
+	for i = #c.lines, 1, -1 do
+		local r = BW.Decode(c.lines[i])
+		if r and r.t < t - BW.SAME_SECONDS then return false end -- lines are in time order
+		if r and r.out == out and r.text == text and math.abs(r.t - t) <= BW.SAME_SECONDS then return true end
+	end
+	return false
+end
+
+--- The person wrote back: their pitch lines go into the conversation, in time order, before their words; one that WIM
+--- brought into it already is not added again.
+function BW.AdoptPitch(db, key, c)
 	local p = db.pitches[key]
 	if not p then return end
 	db.pitches[key] = nil
 	local merged = {}
-	for _, line in ipairs(p.lines or {}) do merged[#merged + 1] = line end
+	for _, line in ipairs(p.lines or {}) do
+		local r = BW.Decode(line)
+		if not (r and BW.Holds(c, r.t, r.out, r.text)) then merged[#merged + 1] = line end
+	end
 	for _, line in ipairs(c.lines) do merged[#merged + 1] = line end
 	-- lines of the same second keep their order
 	local order = {}
@@ -1032,7 +1059,7 @@ function BW.Hear(db, text, who, out, now, guid)
 	elseif not c.guild and NS.Host and NS.Host.IsLead(who, guid) then
 		c.lead = true
 	end
-	if not out then adoptPitch(db, key, c) end
+	if not out then BW.AdoptPitch(db, key, c) end
 	return "filed", c
 end
 

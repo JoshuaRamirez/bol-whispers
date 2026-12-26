@@ -24,7 +24,27 @@ BW.EVENTS = { "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPE
 	-- The client refusing a call of ours: a whisper it did not send.
 	"ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
 
-local function changed()
+local changed
+
+--- One timer, for the next whisper or notice to age out: the icon and the window are then drawn again. A timer
+--- already set for that time or sooner stands; a later one that a sooner time replaces does nothing when it fires.
+local function awaitExpiry()
+	local timer = _G.C_Timer
+	if not (timer and timer.After) then return end
+	local now = time()
+	local at = Presence.NextExpiry(now)
+	if not at or (BW.expiryAt and BW.expiryAt <= at) then return end
+	BW.expiryAt = at
+	timer.After(at - now, function()
+		if BW.expiryAt ~= at then return end
+		BW.expiryAt = nil
+		Presence.Track(BW.db, time(), {})
+		changed()
+	end)
+end
+
+function changed()
+	awaitExpiry()
 	if NS.UI and NS.UI.Refresh then NS.UI.Refresh() end
 end
 BW.Changed = changed
@@ -68,19 +88,12 @@ end
 
 --- What the imports did, said once in chat, and what is still running beside BoL Whispers.
 local function sayImports(report)
-	local db = BW.db
-	if report.gw == "newer" then NS.Print(L["IMPORT_NEWER"]) end
-	local gw = db.imported.GuildWhispers
-	if report.gw == "merged" and gw and gw.at == BW.loadAt then NS.Print(L["IMPORTED"]:format(gw.convs, gw.lines)) end
 	if report.wim == "merged" and (report.wimConvs or 0) > 0 then NS.Print(L["WIM_IMPORTED"]:format(report.wimConvs)) end
 	-- the load that carried the BoL_Whispers folder's saved data says so, and that the old entry can be switched off
 	if BW.carried then NS.Print(L["CARRIED"]:format(BW.carried.convs, BW.carried.lines)) end
 end
 
 local function besideChecks()
-	local gw = rawget(_G, "GuildWhispers")
-	-- GuildWhispers before 1.2.0 does not step aside: two windows would show.
-	if type(gw) == "table" and not gw.steppedAside and NS.Import.Folder("GuildWhispers") then NS.Print(L["BOTH_RUNNING"]) end
 	if NS.Import.Folder("WIM") then NS.Print(L["WIM_RUNNING"]) end
 end
 
@@ -100,10 +113,11 @@ function on.ADDON_LOADED(name)
 	-- GuildKeeper's what's new window (Host.lua): a first install records this version without showing it.
 	NS.Host.RegisterWhatsNew(firstInstall)
 	for _, e in ipairs(BW.EVENTS) do pcall(frame.RegisterEvent, frame, e) end
-	-- GuildWhispers and WIM are ## OptionalDeps, so they have loaded and their saved data is here; WIM may reshape
-	-- its own at login, so both are read now.
+	-- WIM is in ## OptionalDeps, so it has loaded and its saved data is here; it may reshape that data at login, so
+	-- it is read now.
 	BW.loadAt = time()
 	BW.report = NS.Import.Run(BW.db, BW.loadAt)
+	-- the mark an earlier version left when it brought GuildWhispers' conversations in: its owner keeps /gw
 	if BW.db.imported.GuildWhispers then NS.RegisterOldSlash() end
 end
 

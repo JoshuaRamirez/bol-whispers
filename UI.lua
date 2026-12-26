@@ -190,10 +190,15 @@ function UI.When(t, now)
 	return date("%m-%d %H:%M", t)
 end
 
---- The minimap icon's tooltip line: "Whispers", or "Whispers (3)" in sky blue.
-function UI.ButtonText(unread)
-	if unread and unread > 0 then return Style.Hex("unread") .. L["BUTTON_NEW"]:format(unread) .. "|r" end
-	return L["BUTTON"]
+--- The minimap icon's two tooltip lines: unread from people online (the number on the icon), and unread from
+--- everyone; each in sky blue when it is not zero.
+function UI.ButtonText(online, total)
+	local function line(key, n)
+		local text = L[key]:format(n or 0)
+		if n and n > 0 then return Style.Hex("unread") .. text .. "|r" end
+		return text
+	end
+	return line("BUTTON_ONLINE", online), line("BUTTON_TOTAL", total)
 end
 
 --- One line of the thread. With `linked`, their name is a link a shift-click puts in chat.
@@ -303,8 +308,8 @@ function UI.CountText(unread)
 	return unread > 999 and "999+" or tostring(unread)
 end
 
-function UI.SetCount(unread)
-	UI.button.unread = unread
+function UI.SetCount(unread, total)
+	UI.button.unread, UI.button.unreadTotal = unread, total
 	UI.button.count:SetText(UI.CountText(unread))
 	UI.button.plate:SetShown(unread > 0)
 end
@@ -587,7 +592,19 @@ end
 -- Its place is an angle around the minimap, not a point on the screen: the minimap moves and changes size.
 UI.ICON = "Interface\\Icons\\INV_Letter_15"
 
---- Puts the icon at its angle on the minimap's edge.
+-- LibDBIcon-1.0's minimapShapes: which quarters of each map shape are round (1 bottom right, 2 bottom left,
+-- 3 top right, 4 top left).
+local ROUND_QUADRANTS = {
+	["ROUND"] = { true, true, true, true }, ["SQUARE"] = { false, false, false, false },
+	["CORNER-TOPLEFT"] = { false, false, false, true }, ["CORNER-TOPRIGHT"] = { false, false, true, false },
+	["CORNER-BOTTOMLEFT"] = { false, true, false, false }, ["CORNER-BOTTOMRIGHT"] = { true, false, false, false },
+	["SIDE-LEFT"] = { false, true, false, true }, ["SIDE-RIGHT"] = { true, false, true, false },
+	["SIDE-TOP"] = { false, false, true, true }, ["SIDE-BOTTOM"] = { true, true, false, false },
+	["TRICORNER-TOPLEFT"] = { false, true, true, true }, ["TRICORNER-TOPRIGHT"] = { true, false, true, true },
+	["TRICORNER-BOTTOMLEFT"] = { true, true, false, true }, ["TRICORNER-BOTTOMRIGHT"] = { true, true, true, false },
+}
+
+--- Puts the icon at its angle on the minimap's edge, by the map's size and shape (LibDBIcon-1.0's rule).
 function UI.PlaceButton(angle)
 	local b, map = UI.button, _G.Minimap
 	if not (b and map) then return end
@@ -595,8 +612,31 @@ function UI.PlaceButton(angle)
 	local rx = (type(w) == "number" and w > 0) and w / 2 + 5 or 80
 	local ry = (type(h) == "number" and h > 0) and h / 2 + 5 or 80
 	local a = math.rad(angle)
+	local x, y, q = math.cos(a), math.sin(a), 1
+	if x < 0 then q = q + 1 end
+	if y > 0 then q = q + 2 end
+	local shapeOf = rawget(_G, "GetMinimapShape")
+	local shape = shapeOf and shapeOf() or "ROUND"
+	if (ROUND_QUADRANTS[shape] or ROUND_QUADRANTS["ROUND"])[q] then
+		x, y = x * rx, y * ry
+	else
+		local dx, dy = math.sqrt(2 * rx ^ 2) - 10, math.sqrt(2 * ry ^ 2) - 10
+		x, y = math.max(-rx, math.min(x * dx, rx)), math.max(-ry, math.min(y * dy, ry))
+	end
 	b:ClearAllPoints()
-	b:SetPoint("CENTER", map, "CENTER", math.cos(a) * rx, math.sin(a) * ry)
+	b:SetPoint("CENTER", map, "CENTER", x, y)
+end
+
+--- The map was resized: place the icon again, on the next frame, when whoever resized it has also set its shape.
+--- An icon that another addon has moved into its own frame is left there.
+local function mapResized()
+	local function place()
+		local parent = UI.button:GetParent()
+		if parent and parent ~= _G.Minimap then return end
+		UI.PlaceButton(BW.db.settings.minimapAngle)
+	end
+	local timer = _G.C_Timer
+	if timer and timer.After then timer.After(0, place) else place() end
 end
 
 --- While dragged: the icon follows the pointer around the edge. A minimap with no place on the screen (a loading
@@ -638,7 +678,9 @@ local function buildButton()
 		if not tip then return end
 		tip:SetOwner(self, "ANCHOR_LEFT")
 		tip:AddLine(L["TITLE"], 1, 0.82, 0)
-		tip:AddLine(UI.ButtonText(self.unread), 1, 1, 1)
+		local online, total = UI.ButtonText(self.unread, self.unreadTotal)
+		tip:AddLine(online, 1, 1, 1)
+		tip:AddLine(total, 1, 1, 1)
 		tip:AddLine(L["BUTTON_TIP"], 1, 1, 1, true)
 		tip:Show()
 	end)
@@ -665,7 +707,7 @@ local function buildButton()
 	ring:SetPoint("TOPLEFT")
 	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
 
-	-- The alert: a soft pulse in unread's sky blue around the icon while something unread alerts (never Blizzard's
+	-- The alert: a soft pulse in unread's sky blue around the icon while the number is above zero (never Blizzard's
 	-- action button glow, which would carry this addon's taint into the action bars).
 	local glow = b:CreateTexture(nil, "OVERLAY", nil, 1)
 	glow:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
@@ -1372,6 +1414,8 @@ function UI.Build()
 	hearLinks()
 	UI.button = buildButton()
 	UI.PlaceButton(BW.db.settings.minimapAngle)
+	local map = _G.Minimap
+	if map and map.HookScript then map:HookScript("OnSizeChanged", mapResized) end
 	UI.frame = buildWindow()
 	local inCombat = type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown()
 	if BW.db.settings.shown then
@@ -2028,9 +2072,9 @@ function UI.Refresh()
 	-- window's OnShow redraws it when the interface is back.
 	if UI.selected and f:IsVisible() then BW.MarkRead(db, UI.selected) end
 	local t0 = BW.Diag.Clock()
-	local alerting = Views.AlertTotal(db)
+	local alerting, unreadAll = Views.AlertTotal(db)
 	BW.Diag.Done("alertTotal", t0)
-	UI.SetCount(alerting)
+	UI.SetCount(alerting, unreadAll)
 	UI.SetGlow(alerting > 0)
 	if not f:IsShown() then
 		UI.list = nil
@@ -2090,8 +2134,7 @@ _G.SLASH_BOLWHISPERS3 = "/gkw" -- the family's spelling (0.4.0); /bolw and /bolw
 local slash = rawget(_G, "SlashCmdList")
 if type(slash) == "table" then slash.BOLWHISPERS = function(msg) UI.Slash(msg) end end
 
---- /gw, his GuildWhispers command, once his GuildWhispers conversations are here (and GuildWhispers has stepped
---- aside, so it no longer answers /gw itself).
+--- /gw, his GuildWhispers command, on a database that holds GuildWhispers' conversations (that addon is retired).
 function NS.RegisterOldSlash()
 	if UI.oldSlash then return end
 	local list = rawget(_G, "SlashCmdList")

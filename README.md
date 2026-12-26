@@ -14,8 +14,10 @@ without their look."
 
 ## Using it
 
-- **The minimap icon**, an envelope, sits on the minimap's edge from login (drag it around the edge). With something
-  unread it carries the number and glows. Click it to open or close the window, right-click it for the settings; `/bolw` does the same, and so do `/bolwhispers` and `/gkw` (added in 0.4.0).
+- **The minimap icon**, an envelope, sits on the minimap's edge from login (drag it around the edge). The number on it
+  counts unread messages (not conversations) from people who are online now; while it is above zero the icon glows.
+  Offline people, and people whose state is unknown, are not counted; its tooltip gives both figures, unread from
+  people online and unread in total. Recruiting replies count only with **Alert for recruiting replies** on. Click it to open or close the window, right-click it for the settings; `/bolw` does the same, and so do `/bolwhispers` and `/gkw` (added in 0.4.0).
 - **The views**, tabs across the top, each with its unread count: **All**, **Guild** (the default), **Recruiting**
   (replies to recruiting whispers; shown when GuildKeeper has recruiting switched on), **Friends**, **Others**,
   **Battle.net**. The view chosen is remembered. Someone in no guild sees All in place of an empty Guild view.
@@ -89,19 +91,14 @@ without their look."
 - **GuildKeeper is required.** Without GuildKeeper installed and enabled the game does not load GuildKeeper Whispers;
   the stub then says at login what to install, and the old conversations wait in their file.
 - **Unchanged**: `/bolw`, `/bolwhispers`, the three key bindings (their names in the bindings file are the same, so
-  bound keys stay bound), the five languages, and the `BoLWhispers` Lua global that GuildKeeper and GuildWhispers read.
+  bound keys stay bound), the five languages, and the `BoLWhispers` Lua global that GuildKeeper reads.
 - If the new folder ran for a while without the stub and already has conversations of its own, the old ones are
   merged in line by line (the same line once) and the new folder's settings stand.
 
-## Coming from GuildWhispers and WIM
+## Coming from WIM
 
-- **GuildWhispers**: install **GuildWhispers 1.2.1** with GuildKeeper Whispers and leave it enabled (1.2.0 does not
-  know the new folder name and would show its own window beside this one). When GuildKeeper Whispers has loaded it
-  steps aside (no button, no window, no `/gw`) and only carries its saved file, which the game loads only while
-  GuildWhispers is enabled. GuildKeeper Whispers merges every conversation and line into its own on every login (the
-  same line is never doubled), takes the sort, filter and window places once, and never writes to GuildWhispers'
-  data. `/gw` opens GuildKeeper Whispers from then on. Taking GuildKeeper Whispers out brings GuildWhispers back with
-  everything it had.
+- **An install that once brought over GuildWhispers** (a separate addon that was never published) keeps `/gw` as a name
+  for the window. Nothing else of GuildWhispers is read.
 - **WIM**: while WIM is enabled, GuildKeeper Whispers brings over every WIM conversation where someone wrote (his own
   recruiting whispers with no answer stay behind) and says in chat that WIM is still running. Then turn WIM off.
   Whispers also show in the chat window, as the game shows them: GuildKeeper Whispers never changes the chat window
@@ -114,8 +111,8 @@ without their look."
 | `Core.lua` | keys, lines, filing (character and Battle.net), pitches, bounds, days, sending |
 | `Host.lua` | what it reads from GuildKeeper: welcome and pitch templates, the ledger, join times |
 | `Sync.lua` | the keeping rules (keepDays, keepGuild) through GuildKeeper's courier sync; conversations are never synced |
-| `Views.lua` | the six views, news, the list, the alert count |
-| `Import.lua` | the old BoL_Whispers folder's saved data carried over once; GuildWhispers and WIM brought over |
+| `Views.lua` | the six views, news, the list, the unread counts on the icon |
+| `Import.lua` | the old BoL_Whispers folder's saved data carried over once; WIM brought over |
 | `UI.lua` | the minimap icon, the window, `/bolw`, the key bindings' names |
 | `Settings.lua` | the settings page |
 | `Events.lua` | the game's events |

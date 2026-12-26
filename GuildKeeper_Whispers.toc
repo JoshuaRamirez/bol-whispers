@@ -5,12 +5,13 @@
 ## Notes-deDE: Jedes Flüstern in einem schlanken Fenster, ein Gespräch pro Person, mit Ansichten: Alle, Gilde, Werbung, Freunde, Andere und Battle.net.
 ## Notes-frFR: Tous les chuchotements dans une fenêtre légère, une conversation par personne, avec des vues : Tous, Guilde, Recrutement, Amis, Autres et Battle.net.
 ## Notes-esES: Todos los susurros en una ventana ligera, una conversación por persona, con vistas: Todos, Hermandad, Reclutamiento, Amigos, Otros y Battle.net.
+## Notes-esMX: Todos los susurros en una ventana ligera, una conversación por persona, con vistas: Todos, Hermandad, Reclutamiento, Amigos, Otros y Battle.net.
 ## Notes-ruRU: Весь шёпот в одном лёгком окне, один разговор на человека, с видами: Все, Гильдия, Набор, Друзья, Прочие и Battle.net.
 ## Author: Blades of Law
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1849456
 ## Dependencies: GuildKeeper
-## OptionalDeps: BoL_Whispers, GuildWhispers, WIM
+## OptionalDeps: BoL_Whispers, WIM
 ## SavedVariables: GuildKeeperWhispersDB
 ## IconTexture: Interface\Icons\INV_Letter_15
 
@@ -20,12 +21,13 @@
 # (Sync.lua). Its code is its own, in this folder; it switches no GuildKeeper feature on, so it carries no
 # ## X-GuildKeeper-Core. Until 0.4.0 the folder was BoL_Whispers and the saved table BoLWhispersDB: the BoL_Whispers
 # folder is now a stub that only loads that old file, and loads first so its conversations and settings are carried
-# here once (Import.lua). GuildWhispers and WIM load first so their saved data can be brought over (Import.lua).
+# here once (Import.lua). WIM loads first so its saved data can be brought over (Import.lua).
 # Bindings.xml loads by itself; its binding names keep the BOLWHISPERS_ prefix so the keys people bound stay bound.
 Locales\Locales.lua
 Locales\enUS.lua
 Locales\deDE.lua
 Locales\esES.lua
+Locales\esMX.lua
 Locales\frFR.lua
 Locales\ruRU.lua
 Core.lua

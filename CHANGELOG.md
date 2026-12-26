@@ -12,8 +12,10 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Changed
 
-- **The Whispers button is now an icon on the minimap:** an envelope with the number of unread whispers, which glows while
-  there are any. Click opens or closes the window, right-click opens the settings, and dragging moves it around the edge.
+- **The number on the minimap icon counts unread messages from people who are online**, and the icon glows only while
+  it is above zero. It follows people coming and going, and drops someone known only from a whisper after ten minutes.
+  The tooltip shows that figure and the unread total.
+- **The Whispers button is now an icon on the minimap:** an envelope. Click opens or closes the window, right-click opens the settings, and dragging moves it around the edge.
 
 ### Added
 
@@ -25,6 +27,11 @@ Candidate `0.1.0-build.1` ([`docs/releases/v0.1.0-build.1.md`](docs/releases/v0.
 
 ### Fixed
 
+- A Latin American Spanish client (esMX) shows the Spanish text instead of English, with its own words where they differ.
+- The minimap icon stood inside a square minimap near its corners, for example MelloUI's. It now follows the map's
+  size and shape, and moves when the map is resized.
+- With WIM beside this addon, a recruiting whisper answered while this addon was off could appear twice in the
+  conversation.
 - Every recruiting whisper made and threw away a list of all the recruiting whispers of the last three days. It no
   longer does, so recruiting leaves the game less to clean up.
 - Undo after "Mark all read" made a conversation unread again that you had answered since.

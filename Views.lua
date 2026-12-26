@@ -366,18 +366,20 @@ function Views.NextUnread(list, key)
 	return nil
 end
 
---- Unread whispers that alert: the button's count.
+--- Unread messages that alert, counted two ways: from people online now (the icon's number and glow), and from
+--- everyone (the icon's tooltip). Offline and unknown people are in the second only.
 function Views.AlertTotal(db)
-	local n = 0
+	local online, total = 0, 0
 	local now = time()
 	local work = BW.Diag.work
 	for key, c in pairs(db.convs or {}) do
 		work.convsScanned = work.convsScanned + 1
 		if (c.unread or 0) > 0 and Views.HasNews(c, now) and Views.Alerts(db, Views.Of(key, c)) then
-			n = n + c.unread
+			total = total + c.unread
+			if BW.Presence.StateOf(key, now) == "online" then online = online + c.unread end
 		end
 	end
-	return n
+	return online, total
 end
 
 local function isNewerTarget(t, key, bestT, bestKey)

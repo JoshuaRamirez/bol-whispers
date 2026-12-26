@@ -1,16 +1,10 @@
--- Import.lua: his GuildWhispers conversations and his WIM history, brought over losslessly.
+-- Import.lua: what is brought over into this addon's database, losslessly: WIM's history, and what the folder this
+-- addon had until 0.4.0 (BoL_Whispers) saved.
 --
--- The guild lead, 2026-11-27 16:58: "BoL Whispers: replaces GuildWhispers (keeps my conversations, Guild view
--- default)"; 16:52: "something slim that replaces wim". The game loads an addon's saved file only when that addon
--- itself loads, so GuildWhispersDB exists only while the GuildWhispers folder is enabled, and WIM's history only
--- while WIM is. Both are listed in this .toc's ## OptionalDeps, so they load first and their data is there when
+-- The guild lead, 2026-11-27 16:52: "something slim that replaces wim". The game loads an addon's saved file only
+-- when that addon itself loads, so WIM's history exists only while WIM is enabled, and the old folder's only while
+-- its stub is. Both are listed in this .toc's ## OptionalDeps, so they load first and their data is there when
 -- BoL Whispers loads.
---
--- GUILDWHISPERS. GuildWhispers 1.2.0 stays installed as the carrier of its own file: at login it sees BoL Whispers
--- loaded and steps aside (no button, window, whispers or /gw). Every load where GuildWhispers is loaded, its
--- conversations are merged in line by line (the same time, direction and words is the same line), so a day with
--- BoL Whispers switched off is not lost either. Each is marked the guild's (GuildWhispers kept guild members only).
--- The sort, filter and the two window places are taken once, the first time.
 --
 -- WIM. WIM's archive (WIM3_HistoryArchive, one serialized string per conversation) is read once per archive update,
 -- and after the first time only the lines it gained since: see takeWim.
@@ -19,15 +13,16 @@
 -- replies for a contact, Others otherwise, all read (WIM showed them). Each string is run with an empty environment,
 -- so it can build a table and reach nothing else.
 --
--- Nothing is ever written to GuildWhispersDB or WIM's tables: taking BoL Whispers out leaves both as they were.
+-- Nothing is ever written to WIM's tables: taking BoL Whispers out leaves them as they were.
+--
+-- (Until 2026-12-25 the conversations of GuildWhispers, an addon that was never published, were merged in here too.
+-- What it saved is in this database: the lines, and `imported.GuildWhispers`, which still gives its owner /gw.)
 local _, NS = ...
 local BW = NS.BW
 
 local Import = {}
 NS.Import = Import
 BW.Import = Import
-
-Import.SOURCE_SCHEMA = 1 -- the GuildWhispers schema this reads
 
 local function lineTime(line)
 	local r = BW.Decode(line)
@@ -93,7 +88,7 @@ end
 
 --- Merges `from` lines into conversation `c`: union in time order (lines of the same second keep their order), the
 --- same line once, the newest LINES_MAX kept. `srcUnread` = how many lines from them the source held unread
---- (GuildWhispers' own count; nil for a source that showed them all, as WIM did). Returns how many lines were new.
+--- (the source's own count; nil for a source that showed them all, as WIM did). Returns how many lines were new.
 function Import.MergeInto(c, from, srcUnread)
 	local fresh = #c.lines == 0
 	local merged, added = union(c.lines, from)
@@ -124,79 +119,6 @@ local function conv(db, key)
 end
 
 -- ---------------------------------------------------------------------------
--- GuildWhispers
--- ---------------------------------------------------------------------------
-
---- His sort, filter and window places, the first time only (his later choices here stand).
-local function takeSettings(db, src)
-	local s, ss = db.settings, type(src.settings) == "table" and src.settings or {}
-	if type(ss.sort) == "table" and BW.FIELD[ss.sort.field] and type(ss.sort.desc) == "boolean" then
-		s.sort = { field = ss.sort.field, desc = ss.sort.desc }
-	end
-	if type(ss.filter) == "table" and BW.FIELD[ss.filter.field] and type(ss.filter.text) == "string" then
-		s.filter = { field = ss.filter.field, text = ss.filter.text }
-	end
-	for _, slot in ipairs({ "button", "window" }) do
-		local p = ss[slot]
-		if s[slot] == nil and type(p) == "table" and type(p[1]) == "string" then
-			s[slot] = { p[1], p[2], tonumber(p[3]) or 0, tonumber(p[4]) or 0 }
-		end
-	end
-end
-
---- One GuildWhispers conversation into this database. Returns how many lines were new.
---- `since` = when this database last read GuildWhispers' file (nil the first time). That file is never written here,
---- so every older line in it was already offered at that read: taking them again would bring back the lines
---- retention removed since, and count them unread at every login (2026-12-05). Only lines it wrote since are new.
-local function takeConv(db, key, sc, since)
-	local from = sc.lines
-	if since then
-		from = {}
-		for _, line in ipairs(sc.lines) do
-			if lineTime(line) >= since then from[#from + 1] = line end
-		end
-	end
-	-- One retention removed whole, with nothing written there since, stays gone: no conversation without a line.
-	if #from == 0 and not db.convs[key] then return 0 end
-	local c = conv(db, key)
-	c.kind = "char"
-	local added = Import.MergeInto(c, from, sc.unread)
-	if type(c.name) ~= "string" then c.name = type(sc.name) == "string" and sc.name or key end
-	if type(c.addr) ~= "string" and type(sc.addr) == "string" then c.addr = sc.addr end
-	-- GuildWhispers keeps when a conversation began apart from its lines (trimming them keeps it), and so does this.
-	if tonumber(sc.first) then c.first = math.min(c.first or sc.first, tonumber(sc.first)) end
-	if tonumber(sc.last) then c.last = math.max(c.last or 0, tonumber(sc.last)) end
-	c.guild = true
-	c.lead = nil
-	return added
-end
-
---- Merges one GuildWhispers database into this one. Returns "merged", conversations seen, lines new; or "none" (no
---- table), "newer" (a GuildWhispers schema this does not know), "blocked" (this database is from a newer BoL
---- Whispers).
-function Import.FromGuildWhispers(db, src, now)
-	if not db or db.newer then return "blocked" end
-	if type(src) ~= "table" or type(src.convs) ~= "table" then return "none" end
-	if (tonumber(src.schema) or 1) > Import.SOURCE_SCHEMA then return "newer" end
-	local convs, added, lines = 0, 0, 0
-	local since = db.imported.GuildWhispers and tonumber(db.imported.GuildWhispers.last)
-	for key, sc in pairs(src.convs) do
-		if type(key) == "string" and type(sc) == "table" and type(sc.lines) == "table" then
-			added = added + takeConv(db, key, sc, since)
-			convs = convs + 1
-			lines = lines + #sc.lines
-		end
-	end
-	if not db.imported.GuildWhispers then
-		takeSettings(db, src)
-		db.hidden = db.hidden + (tonumber(src.hidden) or 0)
-		db.imported.GuildWhispers = { at = now, convs = convs, lines = lines, schema = tonumber(src.schema) or 1 }
-	end
-	db.imported.GuildWhispers.last = now
-	return "merged", convs, added
-end
-
--- ---------------------------------------------------------------------------
 -- WIM
 -- ---------------------------------------------------------------------------
 
@@ -217,18 +139,6 @@ function Import.ReadWimConvo(s)
 		end
 	end
 	return out
-end
-
-Import.SAME_SECONDS = 2 -- WIM and this addon time one whisper apart by up to this
-
---- Whether conversation `c` holds WIM's line `m`, heard here too while both addons ran.
-local function heardHere(c, m, text)
-	for i = #c.lines, 1, -1 do
-		local r = BW.Decode(c.lines[i])
-		if r and r.t < m.t - Import.SAME_SECONDS then return false end -- lines are in time order
-		if r and r.out == m.out and r.text == text and math.abs(r.t - m.t) <= Import.SAME_SECONDS then return true end
-	end
-	return false
 end
 
 --- A long line brought over before 22 Dec 2026 was cut at 255 bytes: made whole, not added beside it.
@@ -256,7 +166,7 @@ local function takeWim(db, who, s, since)
 	local lines, wrote = {}, c ~= nil
 	for _, m in ipairs(list) do
 		local text = BW.Clip(m.text, BW.STORE_MAX)
-		if not (since and m.t < since) and not (c and heardHere(c, m, text)) then
+		if not (since and m.t < since) and not (c and BW.Holds(c, m.t, m.out, text)) then
 			lines[#lines + 1] = BW.Encode(m.t, m.out, text)
 			wrote = wrote or not m.out
 		end
@@ -267,6 +177,8 @@ local function takeWim(db, who, s, since)
 	if type(c.name) ~= "string" then c.name = BW.Display(who) end
 	if type(c.addr) ~= "string" then c.addr = who end
 	local added = Import.MergeInto(c, lines, nil)
+	-- WIM heard them answer a pitch that is still kept apart here
+	if fromThem(c.lines) > 0 then BW.AdoptPitch(db, key, c) end
 	if BW.IsMember(key) then
 		c.guild, c.lead = true, nil
 	elseif not c.guild and NS.Host.IsLead(who) then
@@ -332,7 +244,7 @@ end
 --- exists before the carry is days old at most (a character on which the old folder was switched off logged in
 --- first). Of the two keeping rules the one that keeps MORE stands, so the login's expiry that follows cannot remove
 --- a line because of the merge. The hidden-whisper count is the larger of the two: both may hold the same
---- GuildWhispers import's count, and a sum would count it twice.
+--- imported count, and a sum would count it twice.
 local function keepsMore(a, b)
 	if a == 0 or b == 0 then return 0 end -- 0 keeps every line
 	return math.max(a, b)
@@ -407,12 +319,9 @@ function Import.Folder(name)
 	return loaded, installed
 end
 
---- Runs whatever can run now. Returns a report: { gw = result, gwConvs, gwAdded, wim = result, wimConvs, wimAdded }.
+--- Runs whatever can run now. Returns a report: { wim = result, wimConvs, wimAdded }.
 function Import.Run(db, now)
 	local report = {}
-	if Import.Folder("GuildWhispers") then
-		report.gw, report.gwConvs, report.gwAdded = Import.FromGuildWhispers(db, rawget(_G, "GuildWhispersDB"), now)
-	end
 	if Import.Folder("WIM") then
 		report.wim, report.wimConvs, report.wimAdded = Import.FromWIM(db, rawget(_G, "WIM3_HistoryArchive"), now)
 	end
